@@ -33,6 +33,7 @@
 | A6 | refactor: move Json\* repositories Core → Infrastructure | ⬜ Pending (only with a driver) |
 | Q1 | feat: persist daily market quotes (lazy price cache + audit trail) | 🟢 Done |
 | S2 | chore: vault actiu també en Development i ruta de dades única (`Storage:DataDirectory`) | 🟢 Done |
+| S5 | fix(api): `dotnet run` i Visual Studio serveixen la UI Blazor des de l'API (static web assets del Web), sense copiar fitxers | 🟢 Done |
 | 197–200 | contracts + CI: DTOs únics a `MyAccountingApp.Contracts`, docker restore layer, gate de cobertura que exclo la UI del Web | 🟢 Done |
 | 201–209 | refactor(web): split de totes les pàgines grans (DataQuality, Transactions, AssetTransactions, Import, Loans, Options, Settings, Portfolio, Summary) en components reutilitzables + tancament del diàleg de duplicats en resoldre'ls | 🟢 Done |
 | 210, 212 | docs(architecture): splitting consolidat al roadmap; tema fosc i motiu de no-virtualització de taules registrats | 🟢 Done |
