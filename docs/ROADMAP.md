@@ -48,6 +48,7 @@
 | S3 | fix(build): `build/gate.sh` funciona a Git Bash sense variables addicionals (rutes `C:/...` per a reportgenerator, sense `grep -P`) | 🟢 Done |
 | CONTEXT-1 | docs: regles de context i compactació a `CLAUDE.md` i decisions de producte a `docs/DECISIONS.md` | 🟢 Done |
 | REL-2 | fix(portfolio): la procedència (`Source`) dels lots es conserva en recarregar el portfolio i en restaurar una còpia de seguretat | 🟢 Done |
+| REL-3 | fix(edicio): editar una transacció, un lot o una opció canvia només els camps del formulari (es conserven `Source`, la parella FX i `NeedsReview`, i la categoria de les opcions) | 🟢 Done |
 
 ## Llegenda
 
