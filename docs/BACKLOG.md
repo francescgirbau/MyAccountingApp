@@ -46,3 +46,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `docs/ROADMAP.md`.
 - **Com reproduir-lo**: cercar `| S3 |` al fitxer.
 - **Gravetat**: baixa (només documentació).
+
+## El CLAUDE.md encara parla de Claude Code al terminal
+
+- **Què**: la secció "Rols" diu "Claude Code, terminal", però `docs/DECISIONS.md` fixa que s'executa a la pestanya Code de l'app.
+- **On**: `CLAUDE.md`, secció "Rols".
+- **Com reproduir-lo**: comparar la secció amb la taula de decisions.
+- **Gravetat**: baixa (només documentació).
