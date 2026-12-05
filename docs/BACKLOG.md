@@ -32,3 +32,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `src/MyAccountingApp.ConsoleApp/Program.cs`.
 - **Com reproduir-lo**: executar la ConsoleApp i mirar els fitxers creats al directori de treball.
 - **Gravetat**: baixa (només caché de tipus de canvi i cua), però contradiu les regles de dades de `CLAUDE.md`.
+
+## El context de build de Docker inclou dades i fitxers locals
+
+- **Què**: `.dockerignore` no exclou `data/`, `csv/`, `import/`, `logs/` ni `.claude/`; `COPY . .` els copia a l'etapa de build (a la imatge final només hi va la publicació).
+- **On**: `.dockerignore` i `src/MyAccountingApp.Api/Dockerfile`.
+- **Com reproduir-lo**: `docker compose build` i inspeccionar `/src` a l'etapa `build`.
+- **Gravetat**: mitjana (extractes en clar queden a la memòria cau local de Docker).
