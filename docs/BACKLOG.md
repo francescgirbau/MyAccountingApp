@@ -47,6 +47,13 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Com reproduir-lo**: cercar `| S3 |` al fitxer.
 - **Gravetat**: baixa (només documentació).
 
+## El CLAUDE.md encara parla de Claude Code al terminal
+
+- **Què**: la secció "Rols" diu "Claude Code, terminal", però `docs/DECISIONS.md` fixa que s'executa a la pestanya Code de l'app.
+- **On**: `CLAUDE.md`, secció "Rols".
+- **Com reproduir-lo**: comparar la secció amb la taula de decisions.
+- **Gravetat**: baixa (només documentació).
+
 ## El `Source` dels lots del portfolio es perd en recarregar
 
 - **Què**: `AssetTransaction.Source` s'escriu a `portfolio.json` però no es torna a llegir (setter privat i cap paràmetre al constructor). Després de reiniciar o desbloquejar, els lots surten sense procedència, i la següent escriptura del portfolio l'esborra del fitxer per a tots els lots. `ImportService` desa la procedència dels lots importats en aquest camp. La restauració d'una còpia de seguretat també deserialitza `AssetTransaction`, o sigui que previsiblement la perd igual (no comprovat).
