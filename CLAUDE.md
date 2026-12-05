@@ -13,6 +13,14 @@ i en calcula posicions (FIFO), P&L, resums anuals, préstecs i opcions.
   **para i pregunta** — no improvisis decisions de producte.
 - **Francesc**: el propietari. Fa el merge dels PRs i és l'únic que desbloqueja el vault.
 
+## Abast — una sessió, un ticket
+
+- Treballes NOMÉS en el ticket que t'han donat. Una sessió = un ticket = una branca = un PR.
+- Si trobes un bug o una millora fora del ticket: NO l'arreglis, NO obris branca ni sessió nova.
+  Afegeix-lo a docs/BACKLOG.md (què, on, com reproduir-lo, gravetat) i esmenta'l al teu resum final.
+- Excepció: si el bug impedeix acabar el ticket, para i pregunta.
+- Mai encadenis tasques: quan acabis el ticket, para.
+
 ## Documents que has de conèixer
 
 - `docs/VISION.md` — principis (simplicitat, lògica financera determinista, JSON).
