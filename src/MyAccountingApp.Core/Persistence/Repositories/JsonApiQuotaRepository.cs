@@ -41,19 +41,9 @@ public class JsonApiQuotaRepository : IApiQuotaRepository
     /// <returns>The current quota.</returns>
     public ApiUsageQuota Get()
     {
-        string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-        if (!string.IsNullOrWhiteSpace(json))
-        {
-            JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
-            ApiUsageQuota? quota = JsonSerializer.Deserialize<ApiUsageQuota>(json, options);
-
-            if (quota != null)
-            {
-                return quota;
-            }
-        }
-
-        return this.CreateDefault();
+        JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
+        return DataFile.Load(this._filePath, this._vaultService, json => JsonSerializer.Deserialize<ApiUsageQuota>(json, options))
+            ?? this.CreateDefault();
     }
 
     /// <summary>
@@ -62,6 +52,8 @@ public class JsonApiQuotaRepository : IApiQuotaRepository
     /// <param name="quota">The quota to save.</param>
     public void Save(ApiUsageQuota quota)
     {
+        // Replacing the quota still requires reading first: an unreadable file is never overwritten.
+        _ = this.Get();
         this.EnsureDirectory();
         JsonSerializerOptions options = new()
         {

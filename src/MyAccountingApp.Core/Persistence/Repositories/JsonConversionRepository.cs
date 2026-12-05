@@ -36,7 +36,7 @@ public class JsonConversionRepository : IConversionRepository
 
         conversions.RemoveAll(c => c.Date == conversion.Date);
         conversions.Add(conversion);
-        this.Initialize(conversions);
+        this.WriteAll(conversions);
     }
 
     /// <summary>
@@ -45,19 +45,8 @@ public class JsonConversionRepository : IConversionRepository
     /// <returns>An enumerable of all conversions.</returns>
     public IEnumerable<Conversion> GetAll()
     {
-        string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-        if (!string.IsNullOrWhiteSpace(json))
-        {
-            JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
-            List<Conversion>? conversions = JsonSerializer.Deserialize<List<Conversion>>(json, options);
-
-            if (conversions != null)
-            {
-                return conversions;
-            }
-        }
-
-        return Enumerable.Empty<Conversion>();
+        JsonSerializerOptions options = new() { PropertyNameCaseInsensitive = true, Converters = { new JsonStringEnumConverter() } };
+        return DataFile.LoadRows<Conversion>(this._filePath, this._vaultService, options);
     }
 
     /// <summary>
@@ -85,6 +74,13 @@ public class JsonConversionRepository : IConversionRepository
     }
 
     public void Initialize(IEnumerable<Conversion> conversions)
+    {
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
+        this.WriteAll(conversions);
+    }
+
+    private void WriteAll(IEnumerable<Conversion> conversions)
     {
         JsonSerializerOptions options = new()
         {

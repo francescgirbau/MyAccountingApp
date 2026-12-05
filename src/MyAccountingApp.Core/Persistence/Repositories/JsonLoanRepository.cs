@@ -16,23 +16,8 @@ public class JsonLoanRepository : ILoanRepository
         this._vaultService = vaultService;
     }
 
-    public IEnumerable<Loan> GetAll()
-    {
-        string json = EncryptedJsonFileStorage.ReadText(this.filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<Loan>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<Loan>>(json) ?? new List<Loan>();
-        }
-        catch
-        {
-            return new List<Loan>();
-        }
-    }
+    public IEnumerable<Loan> GetAll() =>
+        DataFile.LoadRows<Loan>(this.filePath, this._vaultService);
 
     public Loan? GetById(Guid id) => this.GetAll().FirstOrDefault(l => l.Id == id);
 
@@ -68,6 +53,8 @@ public class JsonLoanRepository : ILoanRepository
 
     public void Initialize(IEnumerable<Loan> loans)
     {
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
         this.WriteAll(loans.ToList());
     }
 

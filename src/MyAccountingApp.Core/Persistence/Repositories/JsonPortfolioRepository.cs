@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using MyAccountingApp.Core.Vault;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Interfaces;
@@ -10,11 +11,13 @@ namespace MyAccountingApp.Core.Persistence
     {
         private readonly string _filePath;
         private readonly IVaultService? _vaultService;
+        private readonly ILogger? _logger;
 
-        public JsonPortfolioRepository(string filePath, IVaultService? vaultService = null)
+        public JsonPortfolioRepository(string filePath, IVaultService? vaultService = null, ILogger? logger = null)
         {
             this._filePath = filePath;
             this._vaultService = vaultService;
+            this._logger = logger;
         }
 
         public void AddOrUpdate(AssetTransaction assetTransaction)
@@ -45,47 +48,22 @@ namespace MyAccountingApp.Core.Persistence
 
         public IEnumerable<AssetTransaction> GetAllTransactions()
         {
-            string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                return new List<AssetTransaction>();
-            }
-
             JsonSerializerOptions options = new JsonSerializerOptions
             {
                 PropertyNameCaseInsensitive = true,
                 Converters = { new JsonStringEnumConverter() },
             };
 
-            try
-            {
-                return JsonSerializer.Deserialize<List<AssetTransaction>>(json, options) ?? new List<AssetTransaction>();
-            }
-            catch (JsonException)
-            {
-                int lastBrace = json.LastIndexOf('}');
-                if (lastBrace > 0)
-                {
-                    string repaired = json[.. (lastBrace + 1)] + "]";
-                    try
-                    {
-                        List<AssetTransaction>? recovered = JsonSerializer.Deserialize<List<AssetTransaction>>(repaired, options);
-                        if (recovered is not null)
-                        {
-                            this.WriteAll(recovered);
-                            return recovered;
-                        }
-                    }
-                    catch
-                    {
-                    }
-                }
-
-                return new List<AssetTransaction>();
-            }
+            return DataFile.LoadRowsRepairingTruncation<AssetTransaction>(
+                this._filePath, this._vaultService, options, this.WriteAll, this._logger);
         }
 
-        public void Initialize(IEnumerable<AssetTransaction> transactions) => this.WriteAll(transactions);
+        public void Initialize(IEnumerable<AssetTransaction> transactions)
+        {
+            // Replacing everything still requires reading first: an unreadable file is never overwritten.
+            _ = this.GetAllTransactions();
+            this.WriteAll(transactions);
+        }
 
         public int DeleteByYear(int year)
         {

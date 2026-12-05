@@ -20,6 +20,7 @@ using MyAccountingApp.Core.Vault;
 using MyAccountingApp.Domain.Enums;
 using MyAccountingApp.Domain.Interfaces;
 using Serilog;
+using Serilog.Extensions.Logging;
 
 namespace MyAccountingApp.Api;
 
@@ -32,6 +33,9 @@ public static class DependencyInjection
         DataDirectoryPolicy.ReportStatus(Log.Logger, dataDirectory, vaultEnabled);
         IVaultService vaultService = vaultEnabled ? new VaultService(dataDirectory) : new DisabledVaultService();
         builder.Services.AddSingleton<IVaultService>(vaultService);
+
+        // Repositories are built here, before the host exists, so their logger comes straight from Serilog.
+        Microsoft.Extensions.Logging.ILogger storageLogger = new SerilogLoggerFactory().CreateLogger("MyAccountingApp.Storage");
 
         CurrencyApiOptions currencyOptions = builder.Configuration.GetSection("CurrencyApi").Get<CurrencyApiOptions>() ?? new CurrencyApiOptions();
         PendingWorkOptions pendingWorkOptions = builder.Configuration.GetSection("PendingWork").Get<PendingWorkOptions>() ?? new PendingWorkOptions();
@@ -169,11 +173,11 @@ public static class DependencyInjection
                 sp.GetRequiredService<ILogger<CurrencyRateService>>(),
                 sp.GetRequiredService<IPendingWorkDispatcher>());
         });
-        CompositeTransactionRepository transactionRepo = new CompositeTransactionRepository(Path.Combine(dataDirectory, "transactions.json"), vaultService);
-        CompositePortfolioRepository portfolioRepo = new CompositePortfolioRepository(Path.Combine(dataDirectory, "portfolio.json"), vaultService);
+        CompositeTransactionRepository transactionRepo = new CompositeTransactionRepository(Path.Combine(dataDirectory, "transactions.json"), vaultService, storageLogger);
+        CompositePortfolioRepository portfolioRepo = new CompositePortfolioRepository(Path.Combine(dataDirectory, "portfolio.json"), vaultService, storageLogger);
         builder.Services.AddSingleton<ITransactionRepository>(transactionRepo);
         builder.Services.AddSingleton<IPortfolioRepository>(portfolioRepo);
-        builder.Services.AddSingleton<IVaultSessionListener>(new VaultSessionService(repo, transactionRepo, portfolioRepo));
+        builder.Services.AddSingleton<IVaultSessionListener>(new VaultSessionService(repo, transactionRepo, portfolioRepo, storageLogger));
         builder.Services.AddSingleton<IOptionTransactionRepository>(
             new JsonOptionTransactionRepository(Path.Combine(dataDirectory, "options.json"), vaultService));
         builder.Services.AddSingleton<ILoanRepository>(
@@ -213,7 +217,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IBrokerImportService, BrokerImportDispatcher>();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
-        builder.Services.AddSingleton<IMarketQuoteRepository>(new JsonMarketQuoteRepository(Path.Combine(dataDirectory, "market_quotes.json"), vaultService));
+        builder.Services.AddSingleton<IMarketQuoteRepository>(new JsonMarketQuoteRepository(Path.Combine(dataDirectory, "market_quotes.json"), vaultService, storageLogger));
         builder.Services.AddSingleton<IMarketPriceService, YahooMarketPriceService>();
         builder.Services.AddSingleton<IImportService, ImportService>();
         builder.Services.AddSingleton<ITransactionValidator, TransactionValidator>();

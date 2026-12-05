@@ -11,7 +11,7 @@ public class JsonOptionTransactionRepositoryTests : IDisposable
 
     public JsonOptionTransactionRepositoryTests()
     {
-        this._tempFile = Path.GetTempFileName();
+        this._tempFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
     }
 
     public void Dispose()
@@ -31,12 +31,12 @@ public class JsonOptionTransactionRepositoryTests : IDisposable
     }
 
     [Fact]
-    public void GetAll_ReturnsEmpty_WhenFileIsCorrupt()
+    public void GetAll_Throws_WhenFileIsCorrupt()
     {
         File.WriteAllText(this._tempFile, "not valid json {{{");
         JsonOptionTransactionRepository repo = new(this._tempFile);
 
-        Assert.Empty(repo.GetAll());
+        Assert.Throws<DataFileUnreadableException>(() => repo.GetAll());
     }
 
     [Fact]

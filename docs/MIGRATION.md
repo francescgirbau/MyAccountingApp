@@ -47,8 +47,16 @@ When the vault is locked at startup the memory cache stays empty until unlock �
 **Implicit healing today (catalogued, keep or change consciously)**
 
 - `JsonTransactionRepository.GetAll()` deduplicates by `Transaction.Id` on load (keeps the last occurrence) and rewrites the file when it finds duplicates.
-- `JsonTransactionRepository` and `JsonPortfolioRepository` repair truncated JSON on parse failure (keep last `}` + close the array) and write the recovered content back.
-- `JsonMarketQuoteRepository.GetAll()` deduplicates by symbol + day (keeps the newest) and repairs truncated JSON on parse failure.
+- `JsonMarketQuoteRepository.GetAll()` deduplicates by symbol + day (keeps the newest).
+
+**Unreadable files (same rule for the 9 repositories, `Core/Persistence/DataFile.cs`)**
+
+- A file that **does not exist** is an empty collection (or the default quota).
+- A file that **exists but cannot be interpreted** is never taken for an empty one. That includes an empty or zero-filled file, `null`, the wrong JSON shape, a row the domain rejects and a damaged ciphertext (the vault is unlocked, so the password is right).
+  - Truncated `transactions`, `portfolio` and `market_quotes` files with complete rows are repaired (keep up to the last `}` + close the array). Before rewriting, the original is copied next to it as `<file>.corrupte-<yyyyMMddHHmmss>` (byte for byte, encrypted if it was; `-2`, `-3`… on a clash) and a warning logs the file name and the rows recovered.
+  - Otherwise `DataFileUnreadableException` is thrown. Every write reads first, `Initialize`/`Save` included, so nothing can overwrite the file. A composite repository whose load failed throws on every access and retries, so it recovers as soon as the file can be read.
+- The API answers **503** with `{ error, type, file }`. Unlocking the vault still succeeds: only the requests needing that file fail. Operations writing several files (import, backup restore, deletion by year, loan creation and deletion) read them first.
+- **The app never deletes** the original or a `.corrupte-*` copy: the user handles them by hand. To recover, replace the damaged file with a good one (its own name, e.g. `options.json.enc`) or move it away to start empty.
 
 ---
 
@@ -94,7 +102,7 @@ legacy JSON  →  load  →  domain  →  save  →  load again  →  same seman
 inventory (`transactions/`, `portfolio/`, `options/`, `loans/`, `loan-movements/`, `conversions/`,
 `pending_conversions/`, `api_quota/`, `market_quotes/`) and one `*GoldenTests.cs` class per folder.
 Every round trip runs twice, in plain text and through `EncryptedJsonFileStorage` with a throwaway
-test vault. `ImplicitHealingGoldenTests.cs` pins today's behaviour for duplicates and truncated files.
+test vault. `ImplicitHealingGoldenTests.cs` pins the behaviour for duplicates and unreadable files.
 A test marked `Skip = "BUG: ..."` is a known incompatibility listed in `docs/BACKLOG.md`.
 
 **How to add a sample:**

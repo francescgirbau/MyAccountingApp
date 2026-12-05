@@ -68,6 +68,10 @@ public sealed class LoanCommandService : ILoanCommandService
 
         Money principal = new(request.Amount, request.Currency);
         Loan loan = new(Guid.NewGuid(), request.Counterparty, direction, principal, request.StartDate, request.Notes);
+
+        // The disbursement goes to another file: read it first, or an unreadable one leaves a loan without it.
+        _ = this._movementRepo.GetAll();
+
         this._loanRepo.Add(loan);
 
         LoanMovement disbursement = this.CreateMovement(loan, principal.Amount, request.StartDate, LoanMovementType.Disbursement);
@@ -182,6 +186,9 @@ public sealed class LoanCommandService : ILoanCommandService
 
     public bool DeleteLoan(Guid loanId)
     {
+        // Read the loans first: if their file is unreadable, no movement may be deleted either.
+        _ = this._loanRepo.GetAll();
+
         foreach (LoanMovement movement in this._movementRepo.GetByLoan(loanId).ToList())
         {
             this._movementRepo.Delete(movement.Id);

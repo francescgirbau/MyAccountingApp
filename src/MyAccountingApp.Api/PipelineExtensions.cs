@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.StaticFiles;
+using MyAccountingApp.Core.Persistence;
 using MyAccountingApp.Core.Vault;
 using Serilog;
 
@@ -33,6 +34,18 @@ public static class PipelineExtensions
                 context.Response.ContentType = "application/json";
                 IExceptionHandlerPathFeature? exceptionHandlerPathFeature = context.Features.Get<IExceptionHandlerPathFeature>();
                 Exception? error = exceptionHandlerPathFeature?.Error;
+                if (error is DataFileUnreadableException unreadable)
+                {
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        error = $"The data file '{unreadable.FileName}' is unreadable. Your data has not been touched: check that file in the data folder.",
+                        type = nameof(DataFileUnreadableException),
+                        file = unreadable.FileName,
+                    });
+                    return;
+                }
+
                 await context.Response.WriteAsJsonAsync(new
                 {
                     error = error?.Message ?? "An unexpected error occurred",

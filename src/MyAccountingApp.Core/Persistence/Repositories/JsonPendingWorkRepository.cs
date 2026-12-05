@@ -37,37 +37,18 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// <returns>All queued work requests.</returns>
     public IEnumerable<PendingWorkRequest> GetAll()
     {
-        string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
+        StoredQueue? stored = DataFile.Load(this._filePath, this._vaultService, Parse);
+        if (stored is null)
         {
             return new List<PendingWorkRequest>();
         }
 
-        if (IsLegacyFormat(json))
+        if (stored.IsMigrated)
         {
-            List<LegacyPendingConversionRequest>? legacy = JsonSerializer.Deserialize<List<LegacyPendingConversionRequest>>(json, Options);
-
-            if (legacy == null || legacy.Count == 0)
-            {
-                return new List<PendingWorkRequest>();
-            }
-
-            List<PendingWorkRequest> migrated = legacy
-                .Select(l => new PendingWorkRequest(
-                    PendingWorkOperations.CurrencyRate,
-                    JsonSerializer.Serialize(new { date = l.Date }, Options),
-                    l.RequestedAtUtc,
-                    status: l.Status,
-                    processedAtUtc: l.ProcessedAtUtc,
-                    lastError: l.LastError))
-                .ToList();
-
-            this.Initialize(migrated);
-            return migrated;
+            this.WriteAll(stored.Requests);
         }
 
-        List<PendingWorkRequest>? requests = JsonSerializer.Deserialize<List<PendingWorkRequest>>(json, Options);
-        return requests ?? new List<PendingWorkRequest>();
+        return stored.Requests;
     }
 
     /// <summary>
@@ -79,7 +60,7 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
         List<PendingWorkRequest> requests = this.GetAll().ToList();
         requests.RemoveAll(r => r.Id == request.Id);
         requests.Add(request);
-        this.Initialize(requests);
+        this.WriteAll(requests);
     }
 
     /// <summary>
@@ -88,15 +69,9 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// <param name="requests">The requests to store.</param>
     public void Initialize(IEnumerable<PendingWorkRequest> requests)
     {
-        this.EnsureDirectory();
-        JsonSerializerOptions options = new()
-        {
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
-
-        string json = JsonSerializer.Serialize(requests, options);
-        EncryptedJsonFileStorage.WriteText(this._filePath, json, this._vaultService);
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
+        this.WriteAll(requests);
     }
 
     private static readonly JsonSerializerOptions Options = new()
@@ -104,6 +79,29 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
         PropertyNameCaseInsensitive = true,
         Converters = { new JsonStringEnumConverter() },
     };
+
+    private static StoredQueue? Parse(string json)
+    {
+        if (!IsLegacyFormat(json))
+        {
+            List<PendingWorkRequest>? requests = JsonSerializer.Deserialize<List<PendingWorkRequest>>(json, Options);
+            return requests is null || requests.Any(r => r is null) ? null : new StoredQueue(requests, false);
+        }
+
+        List<LegacyPendingConversionRequest> legacy = JsonSerializer.Deserialize<List<LegacyPendingConversionRequest>>(json, Options)
+            ?? new List<LegacyPendingConversionRequest>();
+        List<PendingWorkRequest> migrated = legacy
+            .Select(l => new PendingWorkRequest(
+                PendingWorkOperations.CurrencyRate,
+                JsonSerializer.Serialize(new { date = l.Date }, Options),
+                l.RequestedAtUtc,
+                status: l.Status,
+                processedAtUtc: l.ProcessedAtUtc,
+                lastError: l.LastError))
+            .ToList();
+
+        return new StoredQueue(migrated, true);
+    }
 
     private static bool IsLegacyFormat(string json)
     {
@@ -117,6 +115,19 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
         return first.TryGetProperty("Date", out _) && !first.TryGetProperty("Operation", out _);
     }
 
+    private void WriteAll(IEnumerable<PendingWorkRequest> requests)
+    {
+        this.EnsureDirectory();
+        JsonSerializerOptions options = new()
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() },
+        };
+
+        string json = JsonSerializer.Serialize(requests, options);
+        EncryptedJsonFileStorage.WriteText(this._filePath, json, this._vaultService);
+    }
+
     private void EnsureDirectory()
     {
         string? directory = Path.GetDirectoryName(this._filePath);
@@ -124,6 +135,22 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
         {
             Directory.CreateDirectory(directory);
         }
+    }
+
+    /// <summary>
+    /// The queue as read from the file, already in the current shape.
+    /// </summary>
+    private sealed class StoredQueue
+    {
+        public StoredQueue(List<PendingWorkRequest> requests, bool isMigrated)
+        {
+            this.Requests = requests;
+            this.IsMigrated = isMigrated;
+        }
+
+        public List<PendingWorkRequest> Requests { get; }
+
+        public bool IsMigrated { get; }
     }
 
     /// <summary>

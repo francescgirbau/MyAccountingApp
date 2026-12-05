@@ -1,4 +1,5 @@
-﻿using MyAccountingApp.Core.Vault;
+﻿using Microsoft.Extensions.Logging;
+using MyAccountingApp.Core.Vault;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Interfaces;
 
@@ -11,26 +12,20 @@ public class CompositeTransactionRepository : ITransactionRepository
 {
     private readonly InMemoryTransactionRepository _memoryRepo;
     private readonly JsonTransactionRepository _jsonRepo;
+    private readonly FileBackedMemory _memory;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompositeTransactionRepository"/> class.
     /// </summary>
     /// <param name="jsonPath">The path to the JSON file for persistent storage.</param>
     /// <param name="vaultService">Optional vault service for encryption.</param>
-    public CompositeTransactionRepository(string jsonPath, IVaultService? vaultService = null)
+    /// <param name="logger">Optional logger, warned when a truncated file is repaired.</param>
+    public CompositeTransactionRepository(string jsonPath, IVaultService? vaultService = null, ILogger? logger = null)
     {
-        this._jsonRepo = new JsonTransactionRepository(jsonPath, vaultService);
+        this._jsonRepo = new JsonTransactionRepository(jsonPath, vaultService, logger);
         this._memoryRepo = new InMemoryTransactionRepository();
-
-        try
-        {
-            this._memoryRepo.Initialize(this._jsonRepo.GetAll());
-        }
-        catch (InvalidOperationException)
-        {
-            // Vault is locked at startup: memory stays empty until the vault is unlocked and Reload is called.
-            this._memoryRepo.Initialize(Enumerable.Empty<Transaction>());
-        }
+        this._memory = new FileBackedMemory(() => this._memoryRepo.Initialize(this._jsonRepo.GetAll()));
+        this._memory.LoadAtStartup();
     }
 
     /// <summary>
@@ -39,7 +34,7 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <remarks>Requires the vault to be unlocked when encryption is enabled.</remarks>
     public void Reload()
     {
-        this._memoryRepo.Initialize(this._jsonRepo.GetAll());
+        this._memory.Load();
     }
 
     /// <summary>
@@ -47,6 +42,7 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// </summary>
     public void Clear()
     {
+        this._memory.Forget();
         this._memoryRepo.Initialize(Enumerable.Empty<Transaction>());
     }
 
@@ -56,8 +52,9 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <param name="transaction">The transaction to add.</param>
     public void AddOrUpdate(Transaction transaction)
     {
-        this._memoryRepo.AddOrUpdate(transaction);
+        this._memory.EnsureLoaded();
         this._jsonRepo.AddOrUpdate(transaction);
+        this._memoryRepo.AddOrUpdate(transaction);
     }
 
     /// <summary>
@@ -67,6 +64,7 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <returns>True if the transaction was found and removed; otherwise, false.</returns>
     public bool Delete(Transaction transaction)
     {
+        this._memory.EnsureLoaded();
         this._jsonRepo.Delete(transaction);
         return this._memoryRepo.Delete(transaction);
     }
@@ -77,6 +75,7 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <returns>An enumerable of all transactions.</returns>
     public IEnumerable<Transaction> GetAll()
     {
+        this._memory.EnsureLoaded();
         return this._memoryRepo.GetAll();
     }
 
@@ -89,6 +88,7 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <param name="transactions">A collection of <see cref="Transaction"/> objects to be used for initialization. Cannot be null.</param>
     public int DeleteByYear(int year)
     {
+        this._memory.EnsureLoaded();
         int jsonRemoved = this._jsonRepo.DeleteByYear(year);
         int memoryRemoved = this._memoryRepo.DeleteByYear(year);
         return Math.Max(jsonRemoved, memoryRemoved);
@@ -96,7 +96,10 @@ public class CompositeTransactionRepository : ITransactionRepository
 
     public void Initialize(IEnumerable<Transaction> transactions)
     {
-        this._memoryRepo.Initialize(transactions);
-        this._jsonRepo.Initialize(transactions);
+        // The file goes first, so a refused write leaves memory untouched.
+        this._memory.EnsureLoaded();
+        List<Transaction> snapshot = transactions.ToList();
+        this._jsonRepo.Initialize(snapshot);
+        this._memoryRepo.Initialize(snapshot);
     }
 }
