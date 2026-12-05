@@ -76,6 +76,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 - Atomic writes: write to `.tmp`, then `File.Move` (prevents corruption)
 - Auto-recovery: `GetAll()` truncates to last valid `}` if JSON is corrupted
 - Deduplication: `GetAll()` removes duplicate IDs on read
+- **Data directory**: `Storage:DataDirectory` (default `data` under the API content root; Development points to the repository root `data/`)
 
 ## Running
 ```bash
@@ -87,7 +88,7 @@ docker compose up --build -d
 - Logs: mounted to `./logs/` (Serilog, 7-day retention)
 
 ## Security model (vault + localhost-first)
-- **Feature flag**: `Vault:Enabled` in `appsettings.json`. While developing, keep it `false`: the vault is off, data is stored plaintext, and no Setup/Unlock screens appear. Switch it to `true` when the product is consolidated and data should be encrypted. Until then, **fails open by design** — do not deploy with `Vault:Enabled=false` if you treat the backup/threat model as active.
+- **Feature flag**: `Vault:Enabled` in `appsettings.json`. It is `true` in every environment, Development included. Setting it to `false` is only accepted in Development: the vault is off, data is stored plaintext, and no Setup/Unlock screens appear.
 - **Encrypted at rest**: financial data is stored as `data/*.json.enc` (AES-GCM, 256-bit key derived with PBKDF2-SHA256). A reader with filesystem access cannot read the data without the password.
 - **Unlock required**: on first run the UI asks to create a vault (**Setup**, password ≥ 12 chars); after that, every start requires **Unlock**. While the vault is locked, all `/api/*` endpoints (except `/api/health` and `/api/auth/*`) return **401** and the UI shows the unlock screen.
 - **Encrypted backups**: while the vault is unlocked, `Download Backup` produces a `.bin` file encrypted with the vault key (`application/octet-stream`); restore decrypts it automatically and still accepts older plaintext `.json` backups. With the vault disabled the backup is plaintext JSON.
@@ -102,7 +103,7 @@ Frankfurter is the default provider and requires **no key, no account, no quota*
 `CURRENCY_API_KEY` is only needed when `CurrencyApi:Provider` is set to `ExchangeRateHost`.
 
 ## Vault configuration rules
-- `Vault:Enabled` defaults to **true** (`appsettings.json`); `appsettings.Development.json` overrides it to `false` so local dev runs plaintext without Setup/Unlock screens.
+- `Vault:Enabled` is **true** both in `appsettings.json` and in `appsettings.Development.json`, so local dev works on the encrypted data and needs **Unlock**.
 - The API **refuses to start** if `Vault:Enabled=false` in any non-Development environment (`VaultStartupPolicy`) — fail closed, no silent plaintext deployments.
 - Backup restore order: plaintext JSON is accepted as-is; otherwise (vault unlocked) the body is decrypted with the vault key. Anything else — another vault's `.bin`, corrupted files — returns `400 "Backup is neither valid JSON nor a vault-encrypted backup"` and **never overwrites** existing data.
 
