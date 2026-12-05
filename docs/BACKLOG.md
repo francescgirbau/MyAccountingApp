@@ -70,3 +70,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: repositoris `Json*` (Core).
 - **Com reproduir-lo**: tests `*_Truncated_*` i `*_CutAfterANestedObject_*` d'`ImplicitHealingGoldenTests` (documenten el comportament actual).
 - **Gravetat**: mitjana-alta (pèrdua total d'un fitxer; les escriptures atòmiques fan poc probable el truncament).
+
+## `Initialize(GetAll())` sense còpia buidaria transaccions i portfolio
+
+- **Què**: `InMemoryTransactionRepository` i `InMemoryPortfolioRepository` retornen la llista interna, i `Initialize` la buida abans de copiar-hi l'argument. Passar al `Composite*` el seu propi `GetAll()` sense `ToList()` deixaria memòria i fitxer buits. Cap crida actual d'Api ni d'Application ho fa; detectat llegint el codi, sense test.
+- **On**: `InMemoryTransactionRepository`, `InMemoryPortfolioRepository` i els `Composite*` corresponents (Core).
+- **Com reproduir-lo**: `repo.Initialize(repo.GetAll())` sobre un `CompositeTransactionRepository` amb files.
+- **Gravetat**: baixa avui (latent), però la conseqüència seria pèrdua total.
