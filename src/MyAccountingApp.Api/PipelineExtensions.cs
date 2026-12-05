@@ -10,6 +10,21 @@ public static class PipelineExtensions
     public static void UseApiPipeline(this WebApplication app)
     {
         app.UseSerilogRequestLogging();
+
+        // CORS does not stop a foreign page from sending a POST without preflight, it only hides
+        // the response: writes declaring another origin are rejected before reaching an endpoint.
+        app.Use(async (context, next) =>
+        {
+            if (CrossOriginWritePolicy.IsForbidden(context.Request))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new { message = "Cross-origin requests cannot modify data." });
+                return;
+            }
+
+            await next();
+        });
+
         app.UseExceptionHandler(exceptionHandlerApp =>
         {
             exceptionHandlerApp.Run(async context =>
