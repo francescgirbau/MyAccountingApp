@@ -12,12 +12,17 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Com reproduir-lo**: els tests de cada branca, amb fakes i directoris temporals.
 - **Gravetat**: mitjana (conversions FX que no s'arriben a obtenir).
 
-## Escriptures concurrents als repositoris JSON
+## Escriptures concurrents als repositoris JSON — resolta (REL-5)
 
-- **Què**: segons el commit que ho tracta, peticions simultànies poden perdre escriptures o fallar llegint a transaccions, portfolio, opcions, préstecs, moviments de préstec, preus de mercat i quota d'API. No verificat.
-- **On**: repositoris `Composite*` i `Json*` (Core) i `ApiQuotaManager` (Application).
-- **Com reproduir-lo**: tests de concurrència de la branca aparcada `fix/concurrencia-repositoris-json` (commit `580a172`, al remot, sense PR).
-- **Gravetat**: alta si es confirma (pèrdua d'escriptures de dades financeres).
+- **Què era**: peticions simultànies podien perdre escriptures, fallar llegint mentre es desava o deixar memòria i fitxer diferents. Confirmat amb tests i corregit a REL-5.
+- **Pendent**: quan es fusioni el PR de REL-5, la branca aparcada `fix/concurrencia-repositoris-json` (commit `580a172`) es pot esborrar del remot.
+
+## Les operacions amb diverses escriptures no són atòmiques en conjunt
+
+- **Què**: des de REL-5 cada operació sobre un fitxer és atòmica, però les que en fan diverses no ho són com a conjunt: una petició simultània en pot veure la meitat, i si una escriptura falla les anteriors queden fetes. Afecta la creació d'un préstec amb el desemborsament, un reemborsament amb interès, l'esborrat d'un préstec (un reemborsament simultani pot quedar orfe), les dues potes d'un canvi de divisa, l'esborrat per any, la restauració d'una còpia, el reset i la importació (tres fitxers). Detectat llegint el codi, sense test.
+- **On**: `LoanCommandService` i `ImportService` (Application); `TransactionsEndpoints`, `BackupEndpoints` i `ImportEndpoints` (Api).
+- **Com reproduir-lo**: amb `InterleavingVaultService`, afegir un reemborsament mentre `DeleteLoan` esborra els moviments.
+- **Gravetat**: baixa (cal que coincideixin dues accions o que falli una escriptura).
 
 ## El CI no publica la imatge Docker
 

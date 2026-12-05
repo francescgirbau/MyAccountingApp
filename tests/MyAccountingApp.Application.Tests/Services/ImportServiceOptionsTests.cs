@@ -130,6 +130,15 @@ public class ImportServiceOptionsTests
         public IEnumerable<Transaction> GetAll() => this._transactions;
         public bool Delete(Transaction transaction) => this._transactions.Remove(transaction);
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Date.Year == year);
+
+        public void Modify(Func<List<Transaction>, bool> change)
+        {
+            List<Transaction> rows = this.GetAll().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 
     private sealed class FakePfRepo : IPortfolioRepository
@@ -147,6 +156,15 @@ public class ImportServiceOptionsTests
 
         public bool Delete(Guid transactionId) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change)
+        {
+            List<AssetTransaction> rows = this.GetAllTransactions().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 
     private sealed class FakeOptionRepo : IOptionTransactionRepository
@@ -172,6 +190,15 @@ public class ImportServiceOptionsTests
 
         public bool Delete(Guid id) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<OptionTransaction>, bool> change)
+        {
+            List<OptionTransaction> rows = this.GetAll().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 
     private sealed class FakeLogger<T> : ILogger<T>

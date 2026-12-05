@@ -17,41 +17,40 @@ public sealed class OptionTransactionCommandService : IOptionTransactionCommandS
     public BatchPatchResult PatchMany(IReadOnlyList<Guid> ids, OptionTransactionPatch patch)
     {
         List<Guid> distinctIds = ids.Distinct().ToList();
-        List<OptionTransaction> all = this._repository.GetAll().ToList();
         List<BatchPatchFailure> failures = new();
         int updated = 0;
 
-        foreach (Guid id in distinctIds)
+        this._repository.Modify(all =>
         {
-            OptionTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
-            if (target is null)
+            foreach (Guid id in distinctIds)
             {
-                failures.Add(new BatchPatchFailure(id, "Option transaction not found."));
-                continue;
-            }
-
-            try
-            {
-                if (patch.Symbol is not null)
+                OptionTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
+                if (target is null)
                 {
-                    string before = target.Symbol;
-                    target.UpdateSymbol(patch.Symbol);
-                    if (!string.Equals(before, target.Symbol, StringComparison.Ordinal))
+                    failures.Add(new BatchPatchFailure(id, "Option transaction not found."));
+                    continue;
+                }
+
+                try
+                {
+                    if (patch.Symbol is not null)
                     {
-                        updated++;
+                        string before = target.Symbol;
+                        target.UpdateSymbol(patch.Symbol);
+                        if (!string.Equals(before, target.Symbol, StringComparison.Ordinal))
+                        {
+                            updated++;
+                        }
                     }
                 }
+                catch (ArgumentException ex)
+                {
+                    failures.Add(new BatchPatchFailure(id, ex.Message));
+                }
             }
-            catch (ArgumentException ex)
-            {
-                failures.Add(new BatchPatchFailure(id, ex.Message));
-            }
-        }
 
-        if (updated > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return updated > 0;
+        });
 
         return new BatchPatchResult(distinctIds.Count, updated, failures);
     }

@@ -199,5 +199,14 @@ public class TransactionCommandServiceTests
 
         public bool Delete(Transaction transaction) => this._transactions.Remove(transaction);
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Date.Year == year);
+
+        public void Modify(Func<List<Transaction>, bool> change)
+        {
+            List<Transaction> rows = this.GetAll().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 }

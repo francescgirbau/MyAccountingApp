@@ -520,6 +520,8 @@ public class AnnualSummaryServiceTests
             this._transactions.Clear();
             this._transactions.AddRange(transactions);
         }
+
+        public void Modify(Func<List<Transaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakePfRepo : IPortfolioRepository
@@ -543,6 +545,8 @@ public class AnnualSummaryServiceTests
 
         public bool Delete(Guid transactionId) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakeOptionRepo : IOptionTransactionRepository
@@ -566,5 +570,7 @@ public class AnnualSummaryServiceTests
             this._transactions.Clear();
             this._transactions.AddRange(transactions);
         }
+
+        public void Modify(Func<List<OptionTransaction>, bool> change) => throw new NotImplementedException();
     }
 }

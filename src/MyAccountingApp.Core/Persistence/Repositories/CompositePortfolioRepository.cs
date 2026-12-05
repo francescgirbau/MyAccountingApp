@@ -5,11 +5,17 @@ using MyAccountingApp.Domain.Interfaces;
 
 namespace MyAccountingApp.Core.Persistence
 {
+    /// <summary>
+    /// Repository that combines in-memory and JSON-backed portfolio storage.
+    /// It is the single point of exclusion of the file: every operation is synchronized and reads
+    /// return snapshots. Writes reach the file first, so a failed write leaves memory untouched.
+    /// </summary>
     public class CompositePortfolioRepository : IPortfolioRepository
     {
         private readonly InMemoryPortfolioRepository _memoryRepo;
         private readonly JsonPortfolioRepository _jsonRepo;
         private readonly FileBackedMemory _memory;
+        private readonly object _sync = new();
 
         public CompositePortfolioRepository(string jsonPath, IVaultService? vaultService = null, ILogger? logger = null)
         {
@@ -25,7 +31,10 @@ namespace MyAccountingApp.Core.Persistence
         /// <remarks>Requires the vault to be unlocked when encryption is enabled.</remarks>
         public void Reload()
         {
-            this._memory.Load();
+            lock (this._sync)
+            {
+                this._memory.Load();
+            }
         }
 
         /// <summary>
@@ -33,51 +42,100 @@ namespace MyAccountingApp.Core.Persistence
         /// </summary>
         public void Clear()
         {
-            this._memory.Forget();
-            this._memoryRepo.Initialize(Enumerable.Empty<AssetTransaction>());
+            lock (this._sync)
+            {
+                this._memory.Forget();
+                this._memoryRepo.Initialize(Enumerable.Empty<AssetTransaction>());
+            }
         }
 
         public void AddOrUpdate(AssetTransaction assetTransaction)
         {
-            this._memory.EnsureLoaded();
-            this._jsonRepo.AddOrUpdate(assetTransaction);
-            this._memoryRepo.AddOrUpdate(assetTransaction);
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+                this._jsonRepo.AddOrUpdate(assetTransaction);
+                this._memoryRepo.AddOrUpdate(assetTransaction);
+            }
         }
 
         public bool Delete(Guid transactionId)
         {
-            this._memory.EnsureLoaded();
-            this._jsonRepo.Delete(transactionId);
-            return this._memoryRepo.Delete(transactionId);
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+                this._jsonRepo.Delete(transactionId);
+                return this._memoryRepo.Delete(transactionId);
+            }
         }
 
         public IEnumerable<AssetTransaction> GetAssetTransactions(string symbol)
         {
-            this._memory.EnsureLoaded();
-            return this._memoryRepo.GetAssetTransactions(symbol);
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+                return this._memoryRepo.GetAssetTransactions(symbol).ToList();
+            }
         }
 
         public IEnumerable<AssetTransaction> GetAllTransactions()
         {
-            this._memory.EnsureLoaded();
-            return this._memoryRepo.GetAllTransactions();
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+                return this._memoryRepo.GetAllTransactions().ToList();
+            }
         }
 
         public void Initialize(IEnumerable<AssetTransaction> transactions)
         {
-            // The file goes first, so a refused write leaves memory untouched.
-            this._memory.EnsureLoaded();
-            List<AssetTransaction> snapshot = transactions.ToList();
-            this._jsonRepo.Initialize(snapshot);
-            this._memoryRepo.Initialize(snapshot);
+            lock (this._sync)
+            {
+                // The file goes first, so a refused write leaves memory untouched.
+                this._memory.EnsureLoaded();
+                List<AssetTransaction> snapshot = transactions.ToList();
+                this._jsonRepo.Initialize(snapshot);
+                this._memoryRepo.Initialize(snapshot);
+            }
         }
 
         public int DeleteByYear(int year)
         {
-            this._memory.EnsureLoaded();
-            int jsonRemoved = this._jsonRepo.DeleteByYear(year);
-            int memoryRemoved = this._memoryRepo.DeleteByYear(year);
-            return Math.Max(jsonRemoved, memoryRemoved);
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+                int jsonRemoved = this._jsonRepo.DeleteByYear(year);
+                int memoryRemoved = this._memoryRepo.DeleteByYear(year);
+                return Math.Max(jsonRemoved, memoryRemoved);
+            }
+        }
+
+        /// <inheritdoc/>
+        public void Modify(Func<List<AssetTransaction>, bool> change)
+        {
+            lock (this._sync)
+            {
+                this._memory.EnsureLoaded();
+
+                // The change works on rows read from the file, never on the ones held in memory: a refused
+                // write leaves memory as it was, and nobody sees a row half changed.
+                List<AssetTransaction>? stored = null;
+                this._jsonRepo.Modify(rows =>
+                {
+                    if (!change(rows))
+                    {
+                        return false;
+                    }
+
+                    stored = rows;
+                    return true;
+                });
+
+                if (stored is not null)
+                {
+                    this._memoryRepo.Initialize(stored);
+                }
+            }
         }
     }
 }

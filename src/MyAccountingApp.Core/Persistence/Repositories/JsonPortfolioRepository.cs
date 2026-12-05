@@ -7,6 +7,10 @@ using MyAccountingApp.Domain.Interfaces;
 
 namespace MyAccountingApp.Core.Persistence
 {
+    /// <summary>
+    /// File-backed portfolio storage. It is not synchronized: <see cref="CompositePortfolioRepository"/>
+    /// is the single point of exclusion of the file.
+    /// </summary>
     public class JsonPortfolioRepository : IPortfolioRepository
     {
         private readonly string _filePath;
@@ -75,6 +79,16 @@ namespace MyAccountingApp.Core.Persistence
             }
 
             return removed;
+        }
+
+        /// <inheritdoc/>
+        public void Modify(Func<List<AssetTransaction>, bool> change)
+        {
+            List<AssetTransaction> transactions = this.GetAllTransactions().ToList();
+            if (change(transactions))
+            {
+                this.WriteAll(transactions);
+            }
         }
 
         private void WriteAll(IEnumerable<AssetTransaction> transactions)

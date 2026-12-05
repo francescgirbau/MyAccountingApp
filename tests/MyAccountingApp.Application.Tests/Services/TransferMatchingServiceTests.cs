@@ -128,5 +128,7 @@ public class TransferMatchingServiceTests
             this._transactions.Clear();
             this._transactions.AddRange(transactions);
         }
+
+        public void Modify(Func<List<Transaction>, bool> change) => throw new NotImplementedException();
     }
 }

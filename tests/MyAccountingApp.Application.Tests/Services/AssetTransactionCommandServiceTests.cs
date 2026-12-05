@@ -310,5 +310,14 @@ public class AssetTransactionCommandServiceTests
 
         public bool Delete(Guid transactionId) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change)
+        {
+            List<AssetTransaction> rows = this.GetAllTransactions().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 }

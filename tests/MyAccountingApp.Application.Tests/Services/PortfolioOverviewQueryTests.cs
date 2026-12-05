@@ -295,6 +295,8 @@ public class PortfolioOverviewQueryTests
         public bool Delete(Guid transactionId) => true;
 
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakeOptionRepo : IOptionTransactionRepository
@@ -318,5 +320,7 @@ public class PortfolioOverviewQueryTests
             this._options.Clear();
             this._options.AddRange(transactions);
         }
+
+        public void Modify(Func<List<OptionTransaction>, bool> change) => throw new NotImplementedException();
     }
 }

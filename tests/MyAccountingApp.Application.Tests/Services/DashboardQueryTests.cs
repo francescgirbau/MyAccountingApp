@@ -361,6 +361,8 @@ public class DashboardQueryTests
         public IEnumerable<Transaction> GetAll() => this._transactions;
         public bool Delete(Transaction transaction) => this._transactions.Remove(transaction);
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Date.Year == year);
+
+        public void Modify(Func<List<Transaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakePfRepo : IPortfolioRepository
@@ -375,6 +377,8 @@ public class DashboardQueryTests
         public bool Delete(Guid transactionId) => this._transactions.RemoveAll(t => t.Transaction.Id == transactionId) > 0;
         public void Initialize(IEnumerable<AssetTransaction> transactions) => this._transactions.Clear();
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakeOptionRepo : IOptionTransactionRepository
@@ -387,6 +391,8 @@ public class DashboardQueryTests
         public bool Delete(Guid id) => this._transactions.RemoveAll(t => t.Transaction.Id == id) > 0;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
         public void Initialize(IEnumerable<OptionTransaction> transactions) => this._transactions.Clear();
+
+        public void Modify(Func<List<OptionTransaction>, bool> change) => throw new NotImplementedException();
     }
 
     [Fact]

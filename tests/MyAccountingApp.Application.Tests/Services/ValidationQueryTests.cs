@@ -522,6 +522,8 @@ public class ValidationQueryTests
         public IEnumerable<Transaction> GetAll() => this._transactions;
         public bool Delete(Transaction transaction) => this._transactions.Remove(transaction);
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Date.Year == year);
+
+        public void Modify(Func<List<Transaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakePfRepo : IPortfolioRepository
@@ -540,6 +542,8 @@ public class ValidationQueryTests
 
         public bool Delete(Guid transactionId) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change) => throw new NotImplementedException();
     }
 
     private sealed class FakeConversionRepo : IConversionRepository
