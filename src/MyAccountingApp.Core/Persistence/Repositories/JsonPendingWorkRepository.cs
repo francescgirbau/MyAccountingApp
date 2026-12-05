@@ -14,11 +14,13 @@ namespace MyAccountingApp.Core.Persistence;
 /// Repository for storing and retrieving queued work requests using a JSON file.
 /// Detects the legacy conversion-only format (dates keyed per request) and migrates
 /// it to the generic pending work format on load.
+/// Every access to the file is serialized, so a single instance must own it.
 /// </summary>
 public class JsonPendingWorkRepository : IPendingWorkRepository
 {
     private readonly string _filePath;
     private readonly IVaultService? _vaultService;
+    private readonly object _lock = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonPendingWorkRepository"/> class.
@@ -36,6 +38,67 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// </summary>
     /// <returns>All queued work requests.</returns>
     public IEnumerable<PendingWorkRequest> GetAll()
+    {
+        lock (this._lock)
+        {
+            return this.ReadAll();
+        }
+    }
+
+    /// <summary>
+    /// Adds a new request or updates an existing request with the same identifier.
+    /// </summary>
+    /// <param name="request">The request to add or update.</param>
+    public void AddOrUpdate(PendingWorkRequest request)
+    {
+        lock (this._lock)
+        {
+            List<PendingWorkRequest> requests = this.ReadAll();
+            requests.RemoveAll(r => r.Id == request.Id);
+            requests.Add(request);
+            this.Initialize(requests);
+        }
+    }
+
+    /// <summary>
+    /// Replaces all stored requests with the given collection.
+    /// </summary>
+    /// <param name="requests">The requests to store.</param>
+    public void Initialize(IEnumerable<PendingWorkRequest> requests)
+    {
+        JsonSerializerOptions options = new()
+        {
+            WriteIndented = true,
+            Converters = { new JsonStringEnumConverter() },
+        };
+
+        lock (this._lock)
+        {
+            this.EnsureDirectory();
+            string json = JsonSerializer.Serialize(requests, options);
+            EncryptedJsonFileStorage.WriteText(this._filePath, json, this._vaultService);
+        }
+    }
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private static bool IsLegacyFormat(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Array || document.RootElement.GetArrayLength() == 0)
+        {
+            return false;
+        }
+
+        JsonElement first = document.RootElement[0];
+        return first.TryGetProperty("Date", out _) && !first.TryGetProperty("Operation", out _);
+    }
+
+    private List<PendingWorkRequest> ReadAll()
     {
         string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
         if (string.IsNullOrWhiteSpace(json))
@@ -68,53 +131,6 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
 
         List<PendingWorkRequest>? requests = JsonSerializer.Deserialize<List<PendingWorkRequest>>(json, Options);
         return requests ?? new List<PendingWorkRequest>();
-    }
-
-    /// <summary>
-    /// Adds a new request or updates an existing request with the same identifier.
-    /// </summary>
-    /// <param name="request">The request to add or update.</param>
-    public void AddOrUpdate(PendingWorkRequest request)
-    {
-        List<PendingWorkRequest> requests = this.GetAll().ToList();
-        requests.RemoveAll(r => r.Id == request.Id);
-        requests.Add(request);
-        this.Initialize(requests);
-    }
-
-    /// <summary>
-    /// Replaces all stored requests with the given collection.
-    /// </summary>
-    /// <param name="requests">The requests to store.</param>
-    public void Initialize(IEnumerable<PendingWorkRequest> requests)
-    {
-        this.EnsureDirectory();
-        JsonSerializerOptions options = new()
-        {
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
-
-        string json = JsonSerializer.Serialize(requests, options);
-        EncryptedJsonFileStorage.WriteText(this._filePath, json, this._vaultService);
-    }
-
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        Converters = { new JsonStringEnumConverter() },
-    };
-
-    private static bool IsLegacyFormat(string json)
-    {
-        using JsonDocument document = JsonDocument.Parse(json);
-        if (document.RootElement.ValueKind != JsonValueKind.Array || document.RootElement.GetArrayLength() == 0)
-        {
-            return false;
-        }
-
-        JsonElement first = document.RootElement[0];
-        return first.TryGetProperty("Date", out _) && !first.TryGetProperty("Operation", out _);
     }
 
     private void EnsureDirectory()

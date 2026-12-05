@@ -12,6 +12,7 @@ namespace MyAccountingApp.Application.Services;
 public class PendingWorkQueue : IPendingWorkQueue
 {
     private readonly IPendingWorkRepository _repository;
+    private readonly object _lock = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PendingWorkQueue"/> class.
@@ -25,15 +26,18 @@ public class PendingWorkQueue : IPendingWorkQueue
     /// <inheritdoc/>
     public Task EnqueueAsync(string operation, string payloadJson, CancellationToken cancellationToken = default)
     {
-        bool exists = this._repository.GetAll().Any(r =>
-            r.Operation == operation
-            && r.PayloadJson == payloadJson
-            && r.Status != PendingStatus.Processed);
-
-        if (!exists)
+        lock (this._lock)
         {
-            PendingWorkRequest request = new(operation, payloadJson, DateTime.UtcNow);
-            this._repository.AddOrUpdate(request);
+            bool exists = this._repository.GetAll().Any(r =>
+                r.Operation == operation
+                && r.PayloadJson == payloadJson
+                && r.Status != PendingStatus.Processed);
+
+            if (!exists)
+            {
+                PendingWorkRequest request = new(operation, payloadJson, DateTime.UtcNow);
+                this._repository.AddOrUpdate(request);
+            }
         }
 
         return Task.CompletedTask;
@@ -54,13 +58,7 @@ public class PendingWorkQueue : IPendingWorkQueue
     /// <inheritdoc/>
     public Task MarkProcessingAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkProcessing();
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkProcessing());
 
         return Task.CompletedTask;
     }
@@ -68,13 +66,7 @@ public class PendingWorkQueue : IPendingWorkQueue
     /// <inheritdoc/>
     public Task MarkProcessedAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkProcessed(DateTime.UtcNow);
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkProcessed(DateTime.UtcNow));
 
         return Task.CompletedTask;
     }
@@ -88,19 +80,22 @@ public class PendingWorkQueue : IPendingWorkQueue
         int maxAttempts,
         CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkFailed(error, failedAtUtc, retryDelay, maxAttempts);
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkFailed(error, failedAtUtc, retryDelay, maxAttempts));
 
         return Task.CompletedTask;
     }
 
-    private PendingWorkRequest? GetById(Guid id)
+    private void Update(Guid id, Action<PendingWorkRequest> change)
     {
-        return this._repository.GetAll().FirstOrDefault(r => r.Id == id);
+        lock (this._lock)
+        {
+            PendingWorkRequest? existing = this._repository.GetAll().FirstOrDefault(r => r.Id == id);
+
+            if (existing != null)
+            {
+                change(existing);
+                this._repository.AddOrUpdate(existing);
+            }
+        }
     }
 }

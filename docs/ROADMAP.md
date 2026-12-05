@@ -28,6 +28,7 @@
 | A1 | docs: reflect current state in VISION.md | 🟢 Done |
 | A2 | docs: add ARCHITECTURE.md (target structure + constitution) | 🟢 Done |
 | A3 | docs: add MIGRATION.md (data playbook + storage inventory) | 🟢 Done |
+| R4c | fix: les escriptures de la cua de pendents són atòmiques — encuar mentre es marquen estats ja no perd items, no reverteix estats ni xoca amb el fitxer temporal | 🟢 Done |
 | A4 | feat: Contracts project — shared DTOs API ↔ Web (end duplication) | 🟢 Done |
 | A5 | test: golden datasets + persistence compatibility tests | ⬜ Pending (before next persistence change) |
 | A6 | refactor: move Json\* repositories Core → Infrastructure | ⬜ Pending (only with a driver) |
