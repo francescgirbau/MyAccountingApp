@@ -9,7 +9,7 @@ namespace MyAccountingApp.Core.Tests.Golden;
 /// </summary>
 public abstract class GoldenTestBase : IDisposable
 {
-    private const string VaultPassword = "golden-test-vault-password";
+    protected const string VaultPassword = "golden-test-vault-password";
 
     private readonly string _tempDirectory;
 
@@ -37,6 +37,23 @@ public abstract class GoldenTestBase : IDisposable
         string path = Path.Combine(this.CreateDirectory("data"), fileName);
         File.Copy(SamplePath(repository, sample), path);
         return path;
+    }
+
+    /// <summary>
+    /// Copies a sample into a fresh data directory, encrypted when a vault is given.
+    /// </summary>
+    protected string CopySample(string repository, string sample, string fileName, IVaultService? vault)
+    {
+        string path = Path.Combine(this.CreateDirectory(Guid.NewGuid().ToString("N")), fileName);
+        EncryptedJsonFileStorage.WriteText(path, File.ReadAllText(SamplePath(repository, sample)), vault);
+        return path;
+    }
+
+    protected IVaultService CreateVault()
+    {
+        VaultService vault = new(this._tempDirectory);
+        vault.Initialize(VaultPassword);
+        return vault;
     }
 
     /// <summary>
@@ -75,13 +92,6 @@ public abstract class GoldenTestBase : IDisposable
         string path = Path.Combine(this._tempDirectory, name);
         Directory.CreateDirectory(path);
         return path;
-    }
-
-    private IVaultService CreateVault()
-    {
-        VaultService vault = new(this._tempDirectory);
-        vault.Initialize(VaultPassword);
-        return vault;
     }
 
     private IVaultService ReopenVault()

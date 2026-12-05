@@ -13,6 +13,7 @@ public class CompositeConversionRepository : IConversionRepository
 {
     private readonly InMemoryConversionRepository _memoryRepo;
     private readonly JsonConversionRepository _jsonRepo;
+    private readonly FileBackedMemory _memory;
     private readonly object _sync = new();
 
     /// <summary>
@@ -25,17 +26,8 @@ public class CompositeConversionRepository : IConversionRepository
     {
         this._jsonRepo = new JsonConversionRepository(jsonPath, vaultService);
         this._memoryRepo = new InMemoryConversionRepository();
-
-        try
-        {
-            List<Conversion> conversions = this._jsonRepo.GetAll().ToList();
-            this._memoryRepo.Initialize(conversions);
-        }
-        catch (InvalidOperationException)
-        {
-            // Vault is locked at startup: memory stays empty until the vault is unlocked and Reload is called.
-            this._memoryRepo.Initialize(Enumerable.Empty<Conversion>());
-        }
+        this._memory = new FileBackedMemory(() => this._memoryRepo.Initialize(this._jsonRepo.GetAll().ToList()));
+        this._memory.LoadAtStartup();
     }
 
     /// <summary>
@@ -46,8 +38,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
-            List<Conversion> conversions = this._jsonRepo.GetAll().ToList();
-            this._memoryRepo.Initialize(conversions);
+            this._memory.Load();
         }
     }
 
@@ -58,6 +49,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.Forget();
             this._memoryRepo.Initialize(Enumerable.Empty<Conversion>());
         }
     }
@@ -70,6 +62,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.EnsureLoaded();
             this._jsonRepo.AddOrUpdate(conversion);
             this._memoryRepo.AddOrUpdate(conversion);
         }
@@ -83,6 +76,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.EnsureLoaded();
             return this._memoryRepo.GetAll().ToList();
         }
     }
@@ -96,6 +90,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.EnsureLoaded();
             return this._memoryRepo.GetByDate(date);
         }
     }
@@ -109,6 +104,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.EnsureLoaded();
             return this._memoryRepo.GetLatestOnOrBefore(date);
         }
     }
@@ -121,6 +117,7 @@ public class CompositeConversionRepository : IConversionRepository
     {
         lock (this._sync)
         {
+            this._memory.EnsureLoaded();
             List<Conversion> snapshot = conversions.ToList();
             this._jsonRepo.Initialize(snapshot);
             this._memoryRepo.Initialize(snapshot);

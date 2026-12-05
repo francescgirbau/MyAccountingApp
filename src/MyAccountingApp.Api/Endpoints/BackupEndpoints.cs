@@ -55,6 +55,11 @@ public static class BackupEndpoints
                     return Results.BadRequest(new { error = "Invalid backup file format: 'transactions' array is required" });
                 }
 
+                // Read all three before writing any: an unreadable file must stop the whole restore.
+                _ = txRepo.GetAll();
+                _ = pfRepo.GetAllTransactions();
+                _ = optRepo.GetAll();
+
                 txRepo.Initialize(backup.Transactions);
                 pfRepo.Initialize(backup.AssetTransactions ?? new List<AssetTransaction>());
                 optRepo.Initialize(backup.OptionTransactions ?? new List<OptionTransaction>());

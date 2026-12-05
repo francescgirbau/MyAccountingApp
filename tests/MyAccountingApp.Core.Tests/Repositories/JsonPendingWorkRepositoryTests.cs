@@ -12,7 +12,7 @@ public class JsonPendingWorkRepositoryTests : IDisposable
 
     public JsonPendingWorkRepositoryTests()
     {
-        this._tempFile = Path.GetTempFileName();
+        this._tempFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".json");
     }
 
     public void Dispose()

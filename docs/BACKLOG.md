@@ -102,23 +102,44 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 ## Formes antigues que ja no es carreguen
 
 - **Què**: tres formes que l'historial de git permetia escriure i que ara perden files. No verificat si n'hi ha cap a `data/`.
-  - `options.json` pla de `ca37181` (amb `Premium`, sense `Transaction`): es carrega buit sense cap error.
-  - `portfolio.json` amb un lot `"Type": "Dividend"` (de `cbf9081` a `39100c9`): no es carrega cap lot, tampoc els bons.
+  - `options.json` pla de `ca37181` (amb `Premium`, sense `Transaction`): no es carrega. Des de REL-4 el fitxer es dona per il·legible (503) i no es sobreescriu.
+  - `portfolio.json` amb un lot `"Type": "Dividend"` (de `cbf9081` a `39100c9`): no es carrega cap lot, tampoc els bons. Des de REL-4, 503 i el fitxer no es toca.
   - `transactions.json` amb `Id` tot a zeros (`a262929`): la deduplicació per `Id` deixa només l'última fila i reescriu el fitxer.
 - **On**: `JsonOptionTransactionRepository`, `JsonPortfolioRepository` i `JsonTransactionRepository` (Core).
 - **Com reproduir-lo**: treure el `Skip` de `OptionsGoldenTests.Legacy_FlatShape_Loads`, `PortfolioGoldenTests.Legacy_DividendType_DoesNotLoseOtherLots` i `TransactionsGoldenTests.Legacy_EmptyIds_KeepEveryRow`.
 - **Gravetat**: baixa (formes de l'època de prototip) si `data/` no en conté; alta si en conté.
 
-## Un fitxer JSON il·legible es pot sobreescriure en silenci
-
-- **Què**: `options.json`, `loans.json` i `loan-movements.json` il·legibles es carreguen buits i la següent alta reescriu el fitxer només amb la fila nova. A transaccions, portfolio i preus de mercat la reparació d'un fitxer truncat només funciona si el tall no cau després d'un objecte niuat (`Money`, `Transaction`); si hi cau, també es carrega buit (a transaccions, comprovat que la següent alta ho esborra tot). En canvi `conversions.json`, `pending_conversions.json` i `api_quota.json` llancen una excepció.
-- **On**: repositoris `Json*` (Core).
-- **Com reproduir-lo**: tests `*_Truncated_*` i `*_CutAfterANestedObject_*` d'`ImplicitHealingGoldenTests` (documenten el comportament actual).
-- **Gravetat**: mitjana-alta (pèrdua total d'un fitxer; les escriptures atòmiques fan poc probable el truncament).
-
 ## `Initialize(GetAll())` sense còpia buidaria transaccions i portfolio
 
-- **Què**: `InMemoryTransactionRepository` i `InMemoryPortfolioRepository` retornen la llista interna, i `Initialize` la buida abans de copiar-hi l'argument. Passar al `Composite*` el seu propi `GetAll()` sense `ToList()` deixaria memòria i fitxer buits. Cap crida actual d'Api ni d'Application ho fa; detectat llegint el codi, sense test.
+- **Què**: `InMemoryTransactionRepository` i `InMemoryPortfolioRepository` retornen la llista interna, i `Initialize` la buida abans de copiar-hi l'argument. Des de REL-4 els `Composite*` en fan una còpia abans (amb test a transaccions); cridant directament un `InMemory*` amb el seu propi `GetAll()` encara es buida. Cap crida actual d'Api ni d'Application ho fa.
 - **On**: `InMemoryTransactionRepository`, `InMemoryPortfolioRepository` i els `Composite*` corresponents (Core).
-- **Com reproduir-lo**: `repo.Initialize(repo.GetAll())` sobre un `CompositeTransactionRepository` amb files.
-- **Gravetat**: baixa avui (latent), però la conseqüència seria pèrdua total.
+- **Com reproduir-lo**: `repo.Initialize(repo.GetAll())` sobre un `InMemoryTransactionRepository` amb files.
+- **Gravetat**: baixa (latent; els fitxers ja no hi estan exposats).
+
+## La Web no mostra quin fitxer és il·legible
+
+- **Què**: des de REL-4 l'API respon 503 amb el nom del fitxer, però les pàgines que carreguen amb `GetFromJsonAsync` o `EnsureSuccessStatusCode` descarten el cos i mostren, com a molt, un error genèric. Detectat llegint el codi, sense provar-ho a la UI.
+- **On**: pàgines de `MyAccountingApp.Web`.
+- **Com reproduir-lo**: amb un directori de dades de prova, deixar `options.json` truncat i obrir la pàgina d'opcions.
+- **Gravetat**: baixa (cap dada es perd; el missatge es veu a la resposta de l'API i al log).
+
+## Sense vault inicialitzat, els fitxers `.enc` es tracten com si no existissin
+
+- **Què**: si falta `vault.meta` (o el vault està desactivat) però hi ha fitxers `.enc`, cada repositori mira només el fitxer en clar, el dona per inexistent i carrega buit; una alta hi crearia un JSON en clar. Els `.enc` no es sobreescriuen. Detectat llegint el codi, sense test.
+- **On**: `EncryptedJsonFileStorage` i `DataFile` (Core).
+- **Com reproduir-lo**: amb un directori temporal, desar dades amb vault, esborrar-ne `vault.meta` i arrencar.
+- **Gravetat**: mitjana (l'app sembla buida i es poden crear dades en clar).
+
+## Un `conversions.json` il·legible gasta els intents de la cua de pendents
+
+- **Què**: si el fitxer de conversions no es pot llegir, el processador de la cua demana igualment les taxes al proveïdor (gasta quota), falla en desar-les i marca els items com a fallats fins a esgotar els intents (vegeu "Robustesa de la cua de pendents"). Detectat llegint el codi, sense test.
+- **On**: `CurrencyRatePendingWorkProcessor` i `PendingWorkDispatcher` (Application).
+- **Com reproduir-lo**: processar la cua amb un repositori de conversions que llanci `DataFileUnreadableException`.
+- **Gravetat**: baixa.
+
+## Un 429 de CoinGecko descarta també les taxes fiat del dia
+
+- **Què**: `CompositeCurrencyConverter.FetchAllRatesAsync` demana primer les taxes fiat i després BTC; si CoinGecko respon 429, l'excepció es porta tot el resultat encara que Frankfurter hagi respost 200. El dia queda pendent, es fa servir una taxa anterior i el log en culpa el proveïdor equivocat ("quota exhausted for frankfurter"). Vist a l'API real obrint Portfolio (REL-4, codi anterior al ticket): desenes de dies seguits, alguns amb taxes de 5 dies abans.
+- **On**: `CompositeCurrencyConverter` i `CoinGeckoCurrencyConverter` (Core), `CurrencyRateService.GetConversionAsync` (Application).
+- **Com reproduir-lo**: amb fakes, un proveïdor fiat que respon i un de BTC que llanci `CurrencyApiQuotaExceededException`; `FetchAllRatesAsync` no retorna cap taxa.
+- **Gravetat**: mitjana (conversions a EUR amb taxes antigues o no disponibles, i càrrega lenta: `/api/portfolio/return` va trigar 7 s).

@@ -5,6 +5,15 @@ namespace MyAccountingApp.Core.Persistence;
 
 public static class EncryptedJsonFileStorage
 {
+    /// <summary>
+    /// Gets the path of the file actually stored on disk: the encrypted one when the vault is initialized.
+    /// </summary>
+    /// <param name="filePath">The path of the plain file.</param>
+    /// <param name="vaultService">Optional vault service for encryption.</param>
+    /// <returns>The stored path.</returns>
+    public static string GetStoredPath(string filePath, IVaultService? vaultService) =>
+        vaultService != null && vaultService.IsInitialized ? filePath + ".enc" : filePath;
+
     public static string ReadText(string filePath, IVaultService? vaultService)
     {
         string encPath = filePath + ".enc";

@@ -16,23 +16,8 @@ public class JsonLoanMovementRepository : ILoanMovementRepository
         this._vaultService = vaultService;
     }
 
-    public IEnumerable<LoanMovement> GetAll()
-    {
-        string json = EncryptedJsonFileStorage.ReadText(this.filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<LoanMovement>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<LoanMovement>>(json) ?? new List<LoanMovement>();
-        }
-        catch
-        {
-            return new List<LoanMovement>();
-        }
-    }
+    public IEnumerable<LoanMovement> GetAll() =>
+        DataFile.LoadRows<LoanMovement>(this.filePath, this._vaultService);
 
     public IEnumerable<LoanMovement> GetByLoan(Guid loanId) =>
         this.GetAll().Where(m => m.LoanId == loanId);
@@ -81,6 +66,8 @@ public class JsonLoanMovementRepository : ILoanMovementRepository
 
     public void Initialize(IEnumerable<LoanMovement> movements)
     {
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
         this.WriteAll(movements.ToList());
     }
 

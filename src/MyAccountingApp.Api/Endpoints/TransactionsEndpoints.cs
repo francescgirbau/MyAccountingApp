@@ -180,6 +180,10 @@ public static class TransactionsEndpoints
 
         app.MapDelete($"{prefix}/transactions/year/{{year:int}}", (int year, ITransactionRepository repo, IPortfolioRepository portfolioRepo, IOptionTransactionRepository optionRepo) =>
         {
+            // Read the other two before deleting anything: an unreadable file must stop the whole deletion.
+            _ = portfolioRepo.GetAllTransactions();
+            _ = optionRepo.GetAll();
+
             int transactionsRemoved = repo.DeleteByYear(year);
             int assetsRemoved = portfolioRepo.DeleteByYear(year);
             int optionsRemoved = optionRepo.DeleteByYear(year);

@@ -74,7 +74,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
   - `data/api_quota.json` — API quota usage per period (exchangerate.host only)
   - `data/pending_conversions.json` — dates waiting for quota to be available
 - Atomic writes: write to `.tmp`, then `File.Move` (prevents corruption)
-- Auto-recovery: `GetAll()` truncates to last valid `}` if JSON is corrupted
+- Unreadable files are never treated as empty: truncated transactions/portfolio/market quotes are repaired after keeping a `<file>.corrupte-<timestamp>` copy; otherwise the repository is blocked and the API answers 503 naming the file (docs/MIGRATION.md)
 - Deduplication: `GetAll()` removes duplicate IDs on read
 - **Data directory**: `Storage:DataDirectory` (default `data` under the API content root; Development points to the repository root `data/`)
 

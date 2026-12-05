@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using MyAccountingApp.Application.Interfaces;
 using MyAccountingApp.Application.Services;
 using MyAccountingApp.Contracts;
+using MyAccountingApp.Core.Persistence;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
 using MyAccountingApp.Domain.Interfaces;
@@ -549,6 +550,30 @@ public class ImportServiceTests
         return dir;
     }
 
+    [Fact]
+    public async Task ImportFromFoldersAsync_WithUnreadableOptions_WritesNothing()
+    {
+        string dir = CreateTempDir();
+        File.WriteAllText(Path.Combine(dir, "trades.csv"), "dummy");
+        Transaction cash = new(Guid.NewGuid(), new DateTime(2024, 1, 15), "Cash", new Money(100, "EUR"), TransactionCategory.INCOME);
+        Transaction premium = new(Guid.NewGuid(), new DateTime(2024, 1, 15), "Premium", new Money(5, "USD"), TransactionCategory.INVESTMENT);
+        Transaction purchase = new(Guid.NewGuid(), new DateTime(2024, 1, 15), "Lot", new Money(500, "USD"), TransactionCategory.INVESTMENT);
+        FakeBroker broker = new()
+        {
+            Transactions = new[] { cash },
+            AssetTransactions = new[] { new AssetTransaction(purchase, "AAPL", 10, AssetTransactionType.Buy) },
+            OptionTransactions = new[] { new OptionTransaction(premium, "AAPL", string.Empty, 1m, AssetTransactionType.Buy) },
+        };
+        FakeTxRepo txRepo = new();
+        FakePfRepo pfRepo = new();
+        ImportService service = new(broker, txRepo, pfRepo, new FakeOptionRepo { Unreadable = true }, new TransactionValidator(), new FakeLogger<ImportService>());
+
+        await Assert.ThrowsAsync<DataFileUnreadableException>(() => service.ImportFromFoldersAsync(new[] { dir }));
+
+        Assert.Empty(txRepo.GetAll());
+        Assert.Empty(pfRepo.GetAllTransactions());
+    }
+
     private sealed class FakeBroker : IBrokerImportService
     {
         public IEnumerable<Transaction> Transactions { get; set; } = Array.Empty<Transaction>();
@@ -632,8 +657,11 @@ public class ImportServiceTests
     {
         private readonly List<OptionTransaction> _transactions = new();
 
+        public bool Unreadable { get; set; }
+
         public void Add(OptionTransaction tx) => this._transactions.Add(tx);
-        public IEnumerable<OptionTransaction> GetAll() => this._transactions;
+        public IEnumerable<OptionTransaction> GetAll() =>
+            this.Unreadable ? throw new DataFileUnreadableException("options.json") : this._transactions;
         public void Initialize(IEnumerable<OptionTransaction> transactions)
         {
             this._transactions.Clear();

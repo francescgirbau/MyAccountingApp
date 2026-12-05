@@ -15,23 +15,8 @@ public class JsonOptionTransactionRepository : IOptionTransactionRepository
         this._vaultService = vaultService;
     }
 
-    public IEnumerable<OptionTransaction> GetAll()
-    {
-        string json = EncryptedJsonFileStorage.ReadText(this.filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<OptionTransaction>();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<OptionTransaction>>(json) ?? new List<OptionTransaction>();
-        }
-        catch
-        {
-            return new List<OptionTransaction>();
-        }
-    }
+    public IEnumerable<OptionTransaction> GetAll() =>
+        DataFile.LoadRows<OptionTransaction>(this.filePath, this._vaultService);
 
     public void Add(OptionTransaction transaction)
     {
@@ -77,6 +62,8 @@ public class JsonOptionTransactionRepository : IOptionTransactionRepository
 
     public void Initialize(IEnumerable<OptionTransaction> transactions)
     {
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
         this.WriteAll(transactions.ToList());
     }
 

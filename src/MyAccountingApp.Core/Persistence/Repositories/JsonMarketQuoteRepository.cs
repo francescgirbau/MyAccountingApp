@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using MyAccountingApp.Core.Vault;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Interfaces;
@@ -13,6 +14,7 @@ public class JsonMarketQuoteRepository : IMarketQuoteRepository
 {
     private readonly string _filePath;
     private readonly IVaultService? _vaultService;
+    private readonly ILogger? _logger;
     private readonly object _lock = new();
 
     /// <summary>
@@ -20,10 +22,12 @@ public class JsonMarketQuoteRepository : IMarketQuoteRepository
     /// </summary>
     /// <param name="filePath">The path to the JSON file.</param>
     /// <param name="vaultService">Optional vault service for encryption.</param>
-    public JsonMarketQuoteRepository(string filePath, IVaultService? vaultService = null)
+    /// <param name="logger">Optional logger, warned when a truncated file is repaired.</param>
+    public JsonMarketQuoteRepository(string filePath, IVaultService? vaultService = null, ILogger? logger = null)
     {
         this._filePath = filePath;
         this._vaultService = vaultService;
+        this._logger = logger;
     }
 
     /// <summary>
@@ -66,60 +70,26 @@ public class JsonMarketQuoteRepository : IMarketQuoteRepository
     /// <returns>All stored quotes.</returns>
     public IReadOnlyList<MarketQuote> GetAll()
     {
-        string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<MarketQuote>();
-        }
-
         JsonSerializerOptions options = new()
         {
             PropertyNameCaseInsensitive = true,
             Converters = { new JsonStringEnumConverter() },
         };
 
-        try
+        List<MarketQuote> quotes = DataFile.LoadRowsRepairingTruncation<MarketQuote>(
+            this._filePath, this._vaultService, options, this.WriteAll, this._logger);
+
+        List<MarketQuote> deduplicated = quotes
+            .GroupBy(q => new { q.Symbol, q.Date })
+            .Select(g => g.OrderByDescending(q => q.RetrievedAtUtc).First())
+            .ToList();
+
+        if (deduplicated.Count != quotes.Count)
         {
-            List<MarketQuote>? quotes = JsonSerializer.Deserialize<List<MarketQuote>>(json, options);
-            if (quotes is null || quotes.Count == 0)
-            {
-                return new List<MarketQuote>();
-            }
-
-            List<MarketQuote> deduplicated = quotes
-                .GroupBy(q => new { q.Symbol, q.Date })
-                .Select(g => g.OrderByDescending(q => q.RetrievedAtUtc).First())
-                .ToList();
-
-            if (deduplicated.Count != quotes.Count)
-            {
-                this.WriteAll(deduplicated);
-            }
-
-            return deduplicated;
+            this.WriteAll(deduplicated);
         }
-        catch (JsonException)
-        {
-            int lastBrace = json.LastIndexOf('}');
-            if (lastBrace > 0)
-            {
-                string repaired = json[.. (lastBrace + 1)] + "]";
-                try
-                {
-                    List<MarketQuote>? recovered = JsonSerializer.Deserialize<List<MarketQuote>>(repaired, options);
-                    if (recovered is not null)
-                    {
-                        this.WriteAll(recovered);
-                        return recovered;
-                    }
-                }
-                catch
-                {
-                }
-            }
 
-            return new List<MarketQuote>();
-        }
+        return deduplicated;
     }
 
     private void WriteAll(IEnumerable<MarketQuote> quotes)

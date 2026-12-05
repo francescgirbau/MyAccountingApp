@@ -144,6 +144,12 @@ public class ImportService : IImportService
             }
         }
 
+        // Every target is read before the first write, so an unreadable file stops the import as a whole.
+        // The portfolio was already read above, and transactions are read right before being written.
+        List<Domain.Entities.OptionTransaction> storedOptions = !dryRun && pendingOptions.Count > 0
+            ? this._optionRepo.GetAll().ToList()
+            : new List<Domain.Entities.OptionTransaction>();
+
         // Dry run stops here: the pending batches above describe what an import would do,
         // and the duplicate/skip counters are already computed, so nothing else is needed.
         if (!dryRun && pendingTransactions.Count > 0)
@@ -193,9 +199,8 @@ public class ImportService : IImportService
 
         if (!dryRun && pendingOptions.Count > 0)
         {
-            List<Domain.Entities.OptionTransaction> mergedOptions = this._optionRepo.GetAll().ToList();
-            mergedOptions.AddRange(pendingOptions);
-            this._optionRepo.Initialize(mergedOptions);
+            storedOptions.AddRange(pendingOptions);
+            this._optionRepo.Initialize(storedOptions);
         }
 
         result.SkippedAssetTransactions = skippedAssets.Count;

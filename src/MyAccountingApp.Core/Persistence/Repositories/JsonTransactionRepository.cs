@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
 using MyAccountingApp.Core.Vault;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Interfaces;
@@ -10,11 +11,13 @@ public class JsonTransactionRepository : ITransactionRepository
 {
     private readonly string _filePath;
     private readonly IVaultService? _vaultService;
+    private readonly ILogger? _logger;
 
-    public JsonTransactionRepository(string filePath, IVaultService? vaultService = null)
+    public JsonTransactionRepository(string filePath, IVaultService? vaultService = null, ILogger? logger = null)
     {
         this._filePath = filePath;
         this._vaultService = vaultService;
+        this._logger = logger;
     }
 
     public void AddOrUpdate(Transaction transaction)
@@ -42,66 +45,32 @@ public class JsonTransactionRepository : ITransactionRepository
 
     public IEnumerable<Transaction> GetAll()
     {
-        string json = EncryptedJsonFileStorage.ReadText(this._filePath, this._vaultService);
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return new List<Transaction>();
-        }
-
         JsonSerializerOptions options = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,
             Converters = { new JsonStringEnumConverter() },
         };
 
-        try
+        List<Transaction> transactions = DataFile.LoadRowsRepairingTruncation<Transaction>(
+            this._filePath, this._vaultService, options, this.WriteAll, this._logger);
+
+        var seen = new HashSet<Guid>();
+        var deduplicated = new List<Transaction>(transactions.Count);
+        for (int i = transactions.Count - 1; i >= 0; i--)
         {
-            List<Transaction>? transactions = JsonSerializer.Deserialize<List<Transaction>>(json, options);
-            if (transactions is null || transactions.Count == 0)
+            if (seen.Add(transactions[i].Id))
             {
-                return new List<Transaction>();
+                deduplicated.Add(transactions[i]);
             }
-
-            var seen = new HashSet<Guid>();
-            var deduplicated = new List<Transaction>(transactions.Count);
-            for (int i = transactions.Count - 1; i >= 0; i--)
-            {
-                if (seen.Add(transactions[i].Id))
-                {
-                    deduplicated.Add(transactions[i]);
-                }
-            }
-
-            deduplicated.Reverse();
-            if (deduplicated.Count != transactions.Count)
-            {
-                this.WriteAll(deduplicated);
-            }
-
-            return deduplicated;
         }
-        catch (JsonException)
+
+        deduplicated.Reverse();
+        if (deduplicated.Count != transactions.Count)
         {
-            int lastBrace = json.LastIndexOf('}');
-            if (lastBrace > 0)
-            {
-                string repaired = json[.. (lastBrace + 1)] + "]";
-                try
-                {
-                    List<Transaction>? recovered = JsonSerializer.Deserialize<List<Transaction>>(repaired, options);
-                    if (recovered is not null)
-                    {
-                        this.WriteAll(recovered);
-                        return recovered;
-                    }
-                }
-                catch
-                {
-                }
-            }
-
-            return new List<Transaction>();
+            this.WriteAll(deduplicated);
         }
+
+        return deduplicated;
     }
 
     public int DeleteByYear(int year)
@@ -116,7 +85,12 @@ public class JsonTransactionRepository : ITransactionRepository
         return removed;
     }
 
-    public void Initialize(IEnumerable<Transaction> transactions) => this.WriteAll(transactions);
+    public void Initialize(IEnumerable<Transaction> transactions)
+    {
+        // Replacing everything still requires reading first: an unreadable file is never overwritten.
+        _ = this.GetAll();
+        this.WriteAll(transactions);
+    }
 
     private void WriteAll(IEnumerable<Transaction> transactions)
     {
