@@ -235,6 +235,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IAnnualSummaryService, AnnualSummaryService>();
         builder.Services.AddSingleton<IDashboardQuery, DashboardQuery>();
         builder.Services.AddSingleton(currencyOptions);
+        builder.Services.AddSingleton<VaultUnlockSignal>();
         builder.Services.AddHostedService<CurrencyStartupSync>();
         builder.Services.AddHostedService<PendingWorkBackgroundService>();
 

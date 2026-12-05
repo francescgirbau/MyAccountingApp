@@ -6,11 +6,14 @@ namespace MyAccountingApp.Core.Persistence;
 
 /// <summary>
 /// Repository that combines in-memory and JSON-backed storage for currency conversions.
+/// Writes reach the file first, so a failed write (e.g. a locked vault) leaves memory
+/// untouched. Access is synchronized because background syncs run alongside requests.
 /// </summary>
 public class CompositeConversionRepository : IConversionRepository
 {
     private readonly InMemoryConversionRepository _memoryRepo;
     private readonly JsonConversionRepository _jsonRepo;
+    private readonly object _sync = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompositeConversionRepository"/> class.
@@ -41,8 +44,11 @@ public class CompositeConversionRepository : IConversionRepository
     /// <remarks>Requires the vault to be unlocked when encryption is enabled.</remarks>
     public void Reload()
     {
-        List<Conversion> conversions = this._jsonRepo.GetAll().ToList();
-        this._memoryRepo.Initialize(conversions);
+        lock (this._sync)
+        {
+            List<Conversion> conversions = this._jsonRepo.GetAll().ToList();
+            this._memoryRepo.Initialize(conversions);
+        }
     }
 
     /// <summary>
@@ -50,26 +56,35 @@ public class CompositeConversionRepository : IConversionRepository
     /// </summary>
     public void Clear()
     {
-        this._memoryRepo.Initialize(Enumerable.Empty<Conversion>());
+        lock (this._sync)
+        {
+            this._memoryRepo.Initialize(Enumerable.Empty<Conversion>());
+        }
     }
 
     /// <summary>
-    /// Adds a conversion to both in-memory and JSON repositories.
+    /// Adds a conversion to both JSON and in-memory repositories.
     /// </summary>
     /// <param name="conversion">The conversion to add.</param>
     public void AddOrUpdate(Conversion conversion)
     {
-        this._memoryRepo.AddOrUpdate(conversion);
-        this._jsonRepo.AddOrUpdate(conversion);
+        lock (this._sync)
+        {
+            this._jsonRepo.AddOrUpdate(conversion);
+            this._memoryRepo.AddOrUpdate(conversion);
+        }
     }
 
     /// <summary>
     /// Gets all conversions from the in-memory repository.
     /// </summary>
-    /// <returns>An enumerable of all conversions.</returns>
+    /// <returns>A snapshot of all conversions.</returns>
     public IEnumerable<Conversion> GetAll()
     {
-        return this._memoryRepo.GetAll();
+        lock (this._sync)
+        {
+            return this._memoryRepo.GetAll().ToList();
+        }
     }
 
     /// <summary>
@@ -79,7 +94,10 @@ public class CompositeConversionRepository : IConversionRepository
     /// <returns>The conversion if found; otherwise, null.</returns>
     public Conversion? GetByDate(DateTime date)
     {
-        return this._memoryRepo.GetByDate(date);
+        lock (this._sync)
+        {
+            return this._memoryRepo.GetByDate(date);
+        }
     }
 
     /// <summary>
@@ -89,7 +107,10 @@ public class CompositeConversionRepository : IConversionRepository
     /// <returns>The latest conversion on or before the date; otherwise, null.</returns>
     public Conversion? GetLatestOnOrBefore(DateTime date)
     {
-        return this._memoryRepo.GetLatestOnOrBefore(date);
+        lock (this._sync)
+        {
+            return this._memoryRepo.GetLatestOnOrBefore(date);
+        }
     }
 
     /// <summary>
@@ -98,7 +119,11 @@ public class CompositeConversionRepository : IConversionRepository
     /// </summary>
     public void Initialize(IEnumerable<Conversion> conversions)
     {
-        this._memoryRepo.Initialize(conversions);
-        this._jsonRepo.Initialize(conversions);
+        lock (this._sync)
+        {
+            List<Conversion> snapshot = conversions.ToList();
+            this._jsonRepo.Initialize(snapshot);
+            this._memoryRepo.Initialize(snapshot);
+        }
     }
 }

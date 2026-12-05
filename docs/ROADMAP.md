@@ -44,6 +44,7 @@
 | 225–227 | feat(web): opcions en dues pàgines reals (transaccions a Movements, posicions a Investments), delete per any a Settings i creació manual d'opcions | 🟢 Done |
 | 228 | feat(web): export de les posicions del portfolio a CSV per importar a Investing.com | 🟢 Done |
 | S1 | docs: setup del repo per a Claude Code — `CLAUDE.md` i README real | 🟢 Done |
+| FX1 | fix: amb el vault actiu, la sync FX d'arrencada i la cua de pendents s'executen en desbloquejar (bloquejat no s'intenta res) i el cache de conversions escriu primer al disc | 🟢 Done |
 | S3 | fix(build): `build/gate.sh` funciona a Git Bash sense variables addicionals (rutes `C:/...` per a reportgenerator, sense `grep -P`) | 🟢 Done |
 
 ## Llegenda
