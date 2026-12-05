@@ -136,3 +136,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `CurrencyRatePendingWorkProcessor` i `PendingWorkDispatcher` (Application).
 - **Com reproduir-lo**: processar la cua amb un repositori de conversions que llanci `DataFileUnreadableException`.
 - **Gravetat**: baixa.
+
+## Un 429 de CoinGecko descarta també les taxes fiat del dia
+
+- **Què**: `CompositeCurrencyConverter.FetchAllRatesAsync` demana primer les taxes fiat i després BTC; si CoinGecko respon 429, l'excepció es porta tot el resultat encara que Frankfurter hagi respost 200. El dia queda pendent, es fa servir una taxa anterior i el log en culpa el proveïdor equivocat ("quota exhausted for frankfurter"). Vist a l'API real obrint Portfolio (REL-4, codi anterior al ticket): desenes de dies seguits, alguns amb taxes de 5 dies abans.
+- **On**: `CompositeCurrencyConverter` i `CoinGeckoCurrencyConverter` (Core), `CurrencyRateService.GetConversionAsync` (Application).
+- **Com reproduir-lo**: amb fakes, un proveïdor fiat que respon i un de BTC que llanci `CurrencyApiQuotaExceededException`; `FetchAllRatesAsync` no retorna cap taxa.
+- **Gravetat**: mitjana (conversions a EUR amb taxes antigues o no disponibles, i càrrega lenta: `/api/portfolio/return` va trigar 7 s).
