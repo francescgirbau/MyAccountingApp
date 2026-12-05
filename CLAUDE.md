@@ -21,12 +21,24 @@ i en calcula posicions (FIFO), P&L, resums anuals, préstecs i opcions.
 - Excepció: si el bug impedeix acabar el ticket, para i pregunta.
 - Mai encadenis tasques: quan acabis el ticket, para.
 
+## Context i compactació
+- El xat és d'un sol ús; la memòria són els fitxers: CLAUDE.md, docs/ i el fitxer del ticket.
+- Les decisions de producte vigents són a `docs/DECISIONS.md`: compleix-les com la Constitució. No hi escriguis si el ticket no t'ho demana.
+- Els tickets són a `C:\Users\Francesc\source\repos\MyAccountingApp\.po\tickets\<ID>.md` (fora de git; ruta absoluta perquè hi arribis des d'un worktree).
+- La carpeta `.po/` és del PO. Hi pots LLEGIR els tickets, però només pots ESCRIURE la secció `## Progrés` del teu ticket.
+- Mentre treballes, mantén al final del fitxer del ticket una secció `## Progrés` (passos fets / pendents, branca, PR). Actualitza-la cada vegada que acabis un pas.
+- Després d'una compactació, o si dubtes de per on anaves: rellegeix el fitxer del ticket abans de fer res més.
+- Quan la sessió s'allargui, compacta amb focus: `/compact conserva el ticket actiu, la branca, els passos pendents i les decisions preses; descarta sortides de build i tests`.
+- No llegeixis fitxers grans sencers (logs, data/, import/, csv/). Per explorar molt codi, fes servir un subagent.
+
 ## Documents que has de conèixer
 
 - `docs/VISION.md` — principis (simplicitat, lògica financera determinista, JSON).
 - `docs/ARCHITECTURE.md` — capes, regles de dependència i la **Constitució** (13 regles). És d'obligat compliment.
 - `docs/MIGRATION.md` — com canviar dades persistides sense perdre res.
 - `docs/ROADMAP.md` — estat. Afegeix-hi una línia a cada PR que tanqui un ticket.
+- `docs/DECISIONS.md` — decisions de producte vigents. D'obligat compliment.
+- `docs/BACKLOG.md` — bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - `SUMMARY.md` — mapa funcional i llista d'endpoints. Actualitza'l si afegeixes endpoints.
 
 ## Entorn (Windows + PowerShell; el teu shell és Git Bash)
