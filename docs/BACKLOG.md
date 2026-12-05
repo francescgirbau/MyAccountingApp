@@ -14,9 +14,9 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
 ## Escriptures concurrents als repositoris JSON
 
-- **Què**: segons l'esborrany que ho tracta, peticions simultànies poden perdre escriptures o fallar llegint a transaccions, portfolio, opcions, préstecs, moviments de préstec, preus de mercat i quota d'API. No verificat.
+- **Què**: segons el commit que ho tracta, peticions simultànies poden perdre escriptures o fallar llegint a transaccions, portfolio, opcions, préstecs, moviments de préstec, preus de mercat i quota d'API. No verificat.
 - **On**: repositoris `Composite*` i `Json*` (Core) i `ApiQuotaManager` (Application).
-- **Com reproduir-lo**: tests de concurrència de l'esborrany, sense commit el 2026-12-05 a la branca local `fix/concurrencia-repositoris-json`.
+- **Com reproduir-lo**: tests de concurrència del commit `580a172`, branca local `fix/concurrencia-repositoris-json` (sense pujar ni PR el 2026-12-05).
 - **Gravetat**: alta si es confirma (pèrdua d'escriptures de dades financeres).
 
 ## El CI no publica la imatge Docker
