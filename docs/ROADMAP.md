@@ -20,6 +20,7 @@
 | R2 | feat: add remaining fiat currencies (PLN, DKK, CZK, HUF, NZD, KRW, THB, IDR, MYR, PHP, RON, ISK) | 🟢 Done |
 | R3 | feat: multi-base conversion support | 🟢 Done |
 | R4 | feat: generic offline queue with background retry | 🟢 Done |
+| R4b | fix: els items de la cua que queden en `Processing` (vault bloquejat o API aturada a mitja passada) es tornen a processar; les passades del dispatcher s'executen d'una en una | 🟢 Done |
 | R5 | feat: self-host Frankfurter-compatible endpoint | 🟢 Done |
 | L1 | feat: préstecs amb interessos — repayment desglossat capital + interès | 🟢 Done |
 | L2 | feat: editar i esborrar moviments de préstec | 🟢 Done |

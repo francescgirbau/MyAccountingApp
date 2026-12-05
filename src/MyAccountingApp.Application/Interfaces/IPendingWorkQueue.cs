@@ -18,16 +18,18 @@ public interface IPendingWorkQueue
     Task EnqueueAsync(string operation, string payloadJson, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets the items waiting to be processed for the given operation: pending items and
-    /// failed items that are still retryable.
+    /// Gets the unfinished items for the given operation: pending items, items marked as
+    /// processing (in flight, or orphaned by an interrupted run) and failed items that
+    /// are still retryable.
     /// </summary>
     /// <param name="operation">The operation to filter by.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
-    /// <returns>The pending (or retryable) items for the operation.</returns>
+    /// <returns>The unfinished (pending, processing or retryable) items for the operation.</returns>
     Task<IReadOnlyList<PendingWorkRequest>> GetPendingAsync(string operation, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Marks the item as currently being processed, preventing concurrent claims.
+    /// Marks the item as currently being processed. It does not lock the item: the
+    /// dispatcher serializes its runs to prevent concurrent claims.
     /// </summary>
     /// <param name="id">The identifier of the item.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>

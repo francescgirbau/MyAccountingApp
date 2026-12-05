@@ -45,6 +45,7 @@ public class PendingWorkQueue : IPendingWorkQueue
         List<PendingWorkRequest> pending = this._repository.GetAll()
             .Where(r => r.Operation == operation
                 && (r.Status == PendingStatus.Pending
+                    || r.Status == PendingStatus.Processing
                     || (r.Status == PendingStatus.Failed && r.NextRetryAtUtc != null)))
             .ToList();
 
