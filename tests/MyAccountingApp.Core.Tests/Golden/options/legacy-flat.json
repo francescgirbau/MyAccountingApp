@@ -1,0 +1,3 @@
+[
+  { "Id": "42000000-0000-0000-0000-000000000001", "Date": "2023-07-28T00:00:00", "Description": "Opcio en forma plana", "Symbol": "FLAT 18AUG23 10 C", "Isin": "XX0000000004", "Quantity": 4, "Premium": { "Amount": 88.8, "Currency": "USD" }, "Type": 0 }
+]

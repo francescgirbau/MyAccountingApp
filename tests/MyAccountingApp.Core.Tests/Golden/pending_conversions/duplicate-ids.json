@@ -1,0 +1,4 @@
+[
+  { "Id": "81000000-0000-0000-0000-000000000001", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-01\"}", "RequestedAtUtc": "2026-07-02T10:00:00Z", "Status": "Pending" },
+  { "Id": "81000000-0000-0000-0000-000000000001", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-02\"}", "RequestedAtUtc": "2026-07-03T10:00:00Z", "Status": "Failed" }
+]

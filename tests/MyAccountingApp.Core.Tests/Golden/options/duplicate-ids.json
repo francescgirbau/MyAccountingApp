@@ -1,0 +1,4 @@
+[
+  { "Transaction": { "Id": "43000000-0000-0000-0000-000000000001", "Date": "2024-01-01T00:00:00", "Description": "Opcio", "Money": { "Amount": 10, "Currency": "USD" }, "Category": 8, "Source": null }, "Symbol": "DUP", "Isin": "", "Quantity": 1, "Type": 0 },
+  { "Transaction": { "Id": "43000000-0000-0000-0000-000000000001", "Date": "2024-01-02T00:00:00", "Description": "Mateix Id", "Money": { "Amount": 20, "Currency": "USD" }, "Category": 8, "Source": null }, "Symbol": "DUP", "Isin": "", "Quantity": 2, "Type": 0 }
+]

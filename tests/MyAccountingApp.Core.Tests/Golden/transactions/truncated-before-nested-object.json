@@ -1,0 +1,3 @@
+[
+  { "Id": "16000000-0000-0000-0000-000000000001", "Date": "2024-01-01T00:00:00", "Description": "Fila sencera", "Money": { "Amount": 10, "Currency": "EUR" }, "Category": "EXPENSE", "Source": null },
+  { "Id": "16000000-0000-0000-0000-000000000002", "Date": "2024-01-02T00:00:00", "Descr

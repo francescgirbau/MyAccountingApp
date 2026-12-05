@@ -1,0 +1,4 @@
+[
+  { "Date": "2025-01-10T00:00:00", "Source": "EUR", "Quotes": { "USD": 1.030425, "GBP": 0.836100, "BTC": 0.0000108765, "ISK": 145.30 }, "RetrievedAtUtc": "2025-01-11T06:15:30Z", "IsStale": false, "SourceProvider": "frankfurter" },
+  { "Date": "2025-01-11T00:00:00", "Source": "USD", "Quotes": { "EUR": 0.970473, "PLN": 4.1523 }, "RetrievedAtUtc": "2025-01-12T07:00:00Z", "IsStale": true, "SourceProvider": "coingecko" }
+]

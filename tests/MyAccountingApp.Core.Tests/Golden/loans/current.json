@@ -1,0 +1,4 @@
+[
+  { "Id": "50000000-0000-0000-0000-000000000001", "Counterparty": "Persona Inventada", "Direction": 0, "Principal": { "Amount": 5000.00, "Currency": "EUR" }, "StartDate": "2025-03-01T00:00:00", "Notes": "Sense interessos", "IsClosed": false },
+  { "Id": "50000000-0000-0000-0000-000000000002", "Counterparty": "Empresa Fictícia", "Direction": 1, "Principal": { "Amount": 1234.56, "Currency": "CHF" }, "StartDate": "2024-09-15T00:00:00", "Notes": null, "IsClosed": true }
+]

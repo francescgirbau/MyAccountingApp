@@ -46,3 +46,27 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `docs/ROADMAP.md`.
 - **Com reproduir-lo**: cercar `| S3 |` al fitxer.
 - **Gravetat**: baixa (només documentació).
+
+## El `Source` dels lots del portfolio es perd en recarregar
+
+- **Què**: `AssetTransaction.Source` s'escriu a `portfolio.json` però no es torna a llegir (setter privat i cap paràmetre al constructor). Després de reiniciar o desbloquejar, els lots surten sense procedència, i la següent escriptura del portfolio l'esborra del fitxer per a tots els lots. `ImportService` desa la procedència dels lots importats en aquest camp. La restauració d'una còpia de seguretat també deserialitza `AssetTransaction`, o sigui que previsiblement la perd igual (no comprovat).
+- **On**: `src/MyAccountingApp.Domain/Entities/AssetTransaction.cs`.
+- **Com reproduir-lo**: treure el `Skip` de `PortfolioGoldenTests.Current_KeepsLotSource`.
+- **Gravetat**: mitjana-alta (pèrdua d'un fet persistit; imports i quantitats no canvien).
+
+## Formes antigues que ja no es carreguen
+
+- **Què**: tres formes que l'historial de git permetia escriure i que ara perden files. No verificat si n'hi ha cap a `data/`.
+  - `options.json` pla de `ca37181` (amb `Premium`, sense `Transaction`): es carrega buit sense cap error.
+  - `portfolio.json` amb un lot `"Type": "Dividend"` (de `cbf9081` a `39100c9`): no es carrega cap lot, tampoc els bons.
+  - `transactions.json` amb `Id` tot a zeros (`a262929`): la deduplicació per `Id` deixa només l'última fila i reescriu el fitxer.
+- **On**: `JsonOptionTransactionRepository`, `JsonPortfolioRepository` i `JsonTransactionRepository` (Core).
+- **Com reproduir-lo**: treure el `Skip` de `OptionsGoldenTests.Legacy_FlatShape_Loads`, `PortfolioGoldenTests.Legacy_DividendType_DoesNotLoseOtherLots` i `TransactionsGoldenTests.Legacy_EmptyIds_KeepEveryRow`.
+- **Gravetat**: baixa (formes de l'època de prototip) si `data/` no en conté; alta si en conté.
+
+## Un fitxer JSON il·legible es pot sobreescriure en silenci
+
+- **Què**: `options.json`, `loans.json` i `loan-movements.json` il·legibles es carreguen buits i la següent alta reescriu el fitxer només amb la fila nova. A transaccions, portfolio i preus de mercat la reparació d'un fitxer truncat només funciona si el tall no cau després d'un objecte niuat (`Money`, `Transaction`); si hi cau, també es carrega buit (a transaccions, comprovat que la següent alta ho esborra tot). En canvi `conversions.json`, `pending_conversions.json` i `api_quota.json` llancen una excepció.
+- **On**: repositoris `Json*` (Core).
+- **Com reproduir-lo**: tests `*_Truncated_*` i `*_CutAfterANestedObject_*` d'`ImplicitHealingGoldenTests` (documenten el comportament actual).
+- **Gravetat**: mitjana-alta (pèrdua total d'un fitxer; les escriptures atòmiques fan poc probable el truncament).

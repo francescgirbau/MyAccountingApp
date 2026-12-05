@@ -367,6 +367,8 @@ FodyWeavers.xsd
 
 # Persisten databases (*.json generated at runtime)
 *.json
+# Fictitious golden datasets for the persistence compatibility tests (docs/MIGRATION.md)
+!tests/**/Golden/**/*.json
 
 # User-specific app settings (contains API keys, connection strings)
 appsettings.json

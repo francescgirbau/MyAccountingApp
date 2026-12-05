@@ -1,0 +1,5 @@
+[
+  { "Id": "11000000-0000-0000-0000-000000000001", "Date": "2024-02-01T00:00:00", "Description": "Despesa antiga en negatiu", "Money": { "Amount": -1234.5600000000002, "Currency": "EUR" }, "Category": "EXPENSE" },
+  { "Id": "11000000-0000-0000-0000-000000000002", "Date": "2024-02-02T00:00:00", "Description": "Comissio antiga", "Money": { "Amount": -1E-05, "Currency": "BTC" }, "Category": "FEE" },
+  { "Id": "11000000-0000-0000-0000-000000000003", "Date": "2024-02-03T00:00:00", "Description": "Ingres antic", "Money": { "Amount": 100, "Currency": "USD" }, "Category": "DEPOSIT" }
+]

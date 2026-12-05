@@ -1,0 +1,4 @@
+[
+  { "Transaction": { "Id": "32000000-0000-0000-0000-000000000001", "Date": "2023-06-15T00:00:00", "Description": "Compra antiga", "Money": { "Amount": 1500, "Currency": "USD" }, "Category": "EXPENSE" }, "Symbol": "FAKE", "Quantity": 10, "Type": "Buy" },
+  { "Transaction": { "Id": "32000000-0000-0000-0000-000000000002", "Date": "2023-07-15T00:00:00", "Description": "Venda antiga", "Money": { "Amount": 800, "Currency": "USD" }, "Category": "INCOME" }, "Symbol": "FAKE", "Quantity": 4, "Type": "Sell" }
+]

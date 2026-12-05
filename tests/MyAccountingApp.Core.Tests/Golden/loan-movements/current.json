@@ -1,0 +1,5 @@
+[
+  { "Id": "60000000-0000-0000-0000-000000000001", "LoanId": "50000000-0000-0000-0000-000000000001", "Transaction": { "Id": "61000000-0000-0000-0000-000000000001", "Date": "2025-03-01T00:00:00", "Description": "Desemborsament", "Money": { "Amount": 5000.00, "Currency": "EUR" }, "Category": 11, "Source": null }, "Type": 0 },
+  { "Id": "60000000-0000-0000-0000-000000000002", "LoanId": "50000000-0000-0000-0000-000000000001", "Transaction": { "Id": "61000000-0000-0000-0000-000000000002", "Date": "2025-04-01T00:00:00", "Description": "Retorn de capital", "Money": { "Amount": 416.67, "Currency": "EUR" }, "Category": 12, "Source": "banc-fictici-2025.csv", "NeedsReview": true }, "Type": 1 },
+  { "Id": "60000000-0000-0000-0000-000000000003", "LoanId": "50000000-0000-0000-0000-000000000001", "Transaction": { "Id": "61000000-0000-0000-0000-000000000003", "Date": "2025-04-01T00:00:00", "Description": "Interes", "Money": { "Amount": 12.50, "Currency": "EUR" }, "Category": 7, "Source": null }, "Type": 2 }
+]

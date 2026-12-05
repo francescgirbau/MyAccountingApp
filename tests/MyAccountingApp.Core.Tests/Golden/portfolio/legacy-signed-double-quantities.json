@@ -1,0 +1,5 @@
+[
+  { "Transaction": { "Id": "33000000-0000-0000-0000-000000000001", "Date": "2023-08-01T00:00:00", "Description": "Venda amb signes antics", "Money": { "Amount": -750.5000000000001, "Currency": "HKD" }, "Category": "INCOME" }, "Symbol": "OLD", "Quantity": -5, "Type": "Sell" },
+  { "Transaction": { "Id": "33000000-0000-0000-0000-000000000002", "Date": "2023-08-02T00:00:00", "Description": "Compra BTC en double", "Money": { "Amount": -0.25, "Currency": "EUR" }, "Category": "EXPENSE" }, "Symbol": "BTC", "Quantity": 1E-05, "Type": "Buy" },
+  { "Transaction": { "Id": "33000000-0000-0000-0000-000000000003", "Date": "2023-08-03T00:00:00", "Description": "Accio corporativa antiga", "Money": { "Amount": -3, "Currency": "AUD" }, "Category": "EXPENSE" }, "Symbol": "OLD", "Quantity": 100.00000000000001, "Type": "CorporateAction" }
+]

@@ -1,0 +1,4 @@
+[
+  { "Transaction": { "Id": "34000000-0000-0000-0000-000000000001", "Date": "2023-03-01T00:00:00", "Description": "Compra", "Money": { "Amount": 100, "Currency": "EUR" }, "Category": "EXPENSE" }, "Symbol": "FAKE", "Quantity": 1, "Type": "Buy" },
+  { "Transaction": { "Id": "34000000-0000-0000-0000-000000000002", "Date": "2023-04-01T00:00:00", "Description": "Dividend com a lot", "Money": { "Amount": 2.5, "Currency": "EUR" }, "Category": "INCOME" }, "Symbol": "FAKE", "Quantity": 0, "Type": "Dividend" }
+]

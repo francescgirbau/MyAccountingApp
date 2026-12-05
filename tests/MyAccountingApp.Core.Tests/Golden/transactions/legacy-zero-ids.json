@@ -1,0 +1,4 @@
+[
+  { "Id": "00000000-0000-0000-0000-000000000000", "Date": "2023-01-02T00:00:00", "Description": "Primera fila sense identitat", "Money": { "Amount": 11.11, "Currency": "EUR" }, "Category": "EXPENSE" },
+  { "Id": "00000000-0000-0000-0000-000000000000", "Date": "2023-01-03T00:00:00", "Description": "Segona fila sense identitat", "Money": { "Amount": 22.22, "Currency": "EUR" }, "Category": "INCOME" }
+]

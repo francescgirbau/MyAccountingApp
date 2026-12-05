@@ -1,0 +1,5 @@
+[
+  { "Symbol": "FAKE", "Date": "2026-09-27", "Price": { "Amount": 11, "Currency": "USD" }, "Provider": "nou", "RetrievedAtUtc": "2026-09-27T18:00:00+00:00" },
+  { "Symbol": "FAKE", "Date": "2026-09-27", "Price": { "Amount": 10, "Currency": "USD" }, "Provider": "antic", "RetrievedAtUtc": "2026-09-27T08:00:00+00:00" },
+  { "Symbol": "FAKE", "Date": "2026-09-26", "Price": { "Amount": 9, "Currency": "USD" }, "Provider": "unic", "RetrievedAtUtc": "2026-09-26T08:00:00+00:00" }
+]
