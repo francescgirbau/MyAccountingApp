@@ -17,6 +17,12 @@
     <ProjectReference Include="..\MyAccountingApp.Application\MyAccountingApp.Application.csproj" />
   </ItemGroup>
 
+  <!-- Hosting only: brings the Blazor WASM static web assets into the API (dotnet run, Visual Studio, publish).
+       The API must not use any Web type: the two sides only share MyAccountingApp.Contracts. -->
+  <ItemGroup>
+    <ProjectReference Include="..\MyAccountingApp.Web\MyAccountingApp.Web.csproj" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
