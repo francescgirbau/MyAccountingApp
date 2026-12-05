@@ -96,6 +96,8 @@ docker compose up --build -d
 - **No password recovery**: if you forget the vault password and have no backup, the data is unrecoverable (by design).
 - **Migration**: on first unlock after upgrading, existing plaintext `data/*.json` files are encrypted in place and a `*.json.bak` copy is left behind — delete the `.bak` files once you have confirmed the migration worked (`.bak` files are plaintext, warned about in Settings → Security).
 - **Localhost-first**: the Docker port is bound to `127.0.0.1` only (`docker-compose.yml`). **Do not publish port 8080 beyond localhost** (no `0.0.0.0`/LAN/VPN): anyone who can reach the port can attempt to unlock the vault.
+- **No cross-origin writes**: any `/api/*` request other than `GET`/`HEAD`/`OPTIONS` returns **403** when its `Origin` is not the API's own scheme + host + port, or its `Sec-Fetch-Site` is neither `same-origin` nor `none` (`CrossOriginWritePolicy`). This covers the "simple" POSTs a foreign page can send without a preflight, which CORS does not stop. Clients that send neither header (curl, scripts) are accepted. Not covered: `GET` endpoints that fill the FX / price caches on demand.
+- **Host allowlist**: `AllowedHosts` is `localhost;127.0.0.1`; any other `Host` gets **400**, which closes DNS rebinding. Reaching the API under another name means adding that name there.
 - **Threat model**: a sibling/colleague with the same OS session who opens the browser on this machine can interact with the UI, but cannot read the data on disk. The remaining surface is the machine itself: while unlocked, a process running under the same user could read the plaintext from RAM. Single-user local app by design.
 
 ## How to run without CURRENCY_API_KEY

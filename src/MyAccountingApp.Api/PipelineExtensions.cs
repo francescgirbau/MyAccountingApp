@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.StaticFiles;
 using MyAccountingApp.Core.Vault;
 using Serilog;
 
@@ -9,6 +10,21 @@ public static class PipelineExtensions
     public static void UseApiPipeline(this WebApplication app)
     {
         app.UseSerilogRequestLogging();
+
+        // CORS does not stop a foreign page from sending a POST without preflight, it only hides
+        // the response: writes declaring another origin are rejected before reaching an endpoint.
+        app.Use(async (context, next) =>
+        {
+            if (CrossOriginWritePolicy.IsForbidden(context.Request))
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                await context.Response.WriteAsJsonAsync(new { message = "Cross-origin requests cannot modify data." });
+                return;
+            }
+
+            await next();
+        });
+
         app.UseExceptionHandler(exceptionHandlerApp =>
         {
             exceptionHandlerApp.Run(async context =>
@@ -56,11 +72,16 @@ public static class PipelineExtensions
         app.UseSwagger();
         app.UseSwaggerUI();
 
-        string webRootPath = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
-        if (Directory.Exists(webRootPath))
+        // The UI comes from wwwroot in a published app (Docker copies the Web publish there) and, in
+        // Development, from the Web project's static web assets, which are not on disk under wwwroot.
+        if (app.Environment.WebRootFileProvider.GetFileInfo("index.html").Exists)
         {
+            // A Debug build of the Web boots only if its symbol files are served too.
+            FileExtensionContentTypeProvider contentTypes = new FileExtensionContentTypeProvider();
+            contentTypes.Mappings[".pdb"] = "application/octet-stream";
+
             app.UseDefaultFiles();
-            app.UseStaticFiles();
+            app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = contentTypes });
         }
 
         app.MapFallbackToFile("index.html");

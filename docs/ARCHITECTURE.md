@@ -34,7 +34,7 @@ MyAccountingApp
 | **Core** | **De facto infrastructure**: persistence (`Json*`/`Composite` repositories, `EncryptedJsonFileStorage`, `VaultService`), broker imports (IBKR, SelfBank, Cobas, MyInvestor, Degiro, Revolut, AbnAmro, Coinbase, generic bank/fund CSVs), market data (Yahoo, Frankfurter/exchangerate.host + quota), Vault | Domain |
 | **Application** | Orchestration: import service, command/query services, calculations (positions, split adjustments, validation) | Core, Domain, Contracts |
 | **Contracts** | Wire shapes (DTOs, request records): single source of truth for the API/Web payloads, no logic | none |
-| **Api** | Minimal API endpoints, mostly thin; returns `Contracts` shapes | Core, Application, Contracts |
+| **Api** | Minimal API endpoints, mostly thin; returns `Contracts` shapes; serves the Web UI | Core, Application, Contracts, Web (hosting only: static web assets, no Web types in Api code) |
 | **Web** | Blazor WASM + MudBlazor; talks to the API over HTTP; consumes `Contracts` shapes only (no `Application`/`Domain` reference) | Contracts |
 | **ConsoleApp** | Ops/maintenance tool | Core, Application |
 
@@ -51,7 +51,7 @@ MyAccountingApp
 2. `Application` and `Infrastructure` depend on `Domain`, never the reverse (`Domain ❌ Infrastructure`).
 3. `Infrastructure` implements the repository/provider abstractions defined in `Domain`/`Application`.
 4. `Api` is thin: no business logic; uses Application use cases; returns `Contracts` DTOs, never raw Domain entities.
-5. `Web` depends on `Contracts` shapes (and its own local services), never on `Domain` or `Infrastructure`.
+5. `Web` depends on `Contracts` shapes (and its own local services), never on `Domain` or `Infrastructure`. `Api` references `Web` only so that `dotnet run`, Visual Studio and publish serve the UI; API and UI still share nothing but `Contracts`.
 6. `Contracts` contains pure wire shapes — no logic, no Domain references.
 
 ### Web UI conventions (since PR-3..PR-10, 2026-09)
