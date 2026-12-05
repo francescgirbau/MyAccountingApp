@@ -39,3 +39,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `.dockerignore` i `src/MyAccountingApp.Api/Dockerfile`.
 - **Com reproduir-lo**: `docker compose build` i inspeccionar `/src` a l'etapa `build`.
 - **Gravetat**: mitjana (extractes en clar queden a la memòria cau local de Docker).
+
+## El ROADMAP té l'identificador `S3` repetit
+
+- **Què**: dues files diferents porten `S3` (la política CORS i el `gate.sh` a Git Bash).
+- **On**: `docs/ROADMAP.md`.
+- **Com reproduir-lo**: cercar `| S3 |` al fitxer.
+- **Gravetat**: baixa (només documentació).
