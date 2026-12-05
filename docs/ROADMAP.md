@@ -25,6 +25,7 @@
 | L1 | feat: préstecs amb interessos — repayment desglossat capital + interès | 🟢 Done |
 | L2 | feat: editar i esborrar moviments de préstec | 🟢 Done |
 | L3 | UI: moviments de préstec en dues taules (Repayments / Interest) amb totals i línia de disbursement | 🟢 Done |
+| S4 | fix(api): cap origen aliè pot modificar dades — 403 a les escriptures amb `Origin`/`Sec-Fetch-Site` d'un altre origen i `AllowedHosts` limitat a noms locals (DNS rebinding) | 🟢 Done |
 | A1 | docs: reflect current state in VISION.md | 🟢 Done |
 | A2 | docs: add ARCHITECTURE.md (target structure + constitution) | 🟢 Done |
 | A3 | docs: add MIGRATION.md (data playbook + storage inventory) | 🟢 Done |
