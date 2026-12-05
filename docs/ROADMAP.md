@@ -32,6 +32,7 @@
 | A5 | test: golden datasets + persistence compatibility tests | ⬜ Pending (before next persistence change) |
 | A6 | refactor: move Json\* repositories Core → Infrastructure | ⬜ Pending (only with a driver) |
 | Q1 | feat: persist daily market quotes (lazy price cache + audit trail) | 🟢 Done |
+| S2 | chore: vault actiu també en Development i ruta de dades única (`Storage:DataDirectory`) | 🟢 Done |
 | 197–200 | contracts + CI: DTOs únics a `MyAccountingApp.Contracts`, docker restore layer, gate de cobertura que exclo la UI del Web | 🟢 Done |
 | 201–209 | refactor(web): split de totes les pàgines grans (DataQuality, Transactions, AssetTransactions, Import, Loans, Options, Settings, Portfolio, Summary) en components reutilitzables + tancament del diàleg de duplicats en resoldre'ls | 🟢 Done |
 | 210, 212 | docs(architecture): splitting consolidat al roadmap; tema fosc i motiu de no-virtualització de taules registrats | 🟢 Done |
@@ -40,6 +41,7 @@
 | 220–224 | fix(ibkr): parsers 2026 correctes, opcions fora del portfolio, tracker d'opcions posició a posició, preview de salut de dades i rebuild quirúrgic (provat i revertit — la base es deixa tal com està) | 🟢 Done |
 | 225–227 | feat(web): opcions en dues pàgines reals (transaccions a Movements, posicions a Investments), delete per any a Settings i creació manual d'opcions | 🟢 Done |
 | 228 | feat(web): export de les posicions del portfolio a CSV per importar a Investing.com | 🟢 Done |
+| S1 | docs: setup del repo per a Claude Code — `CLAUDE.md` i README real | 🟢 Done |
 
 ## Llegenda
 

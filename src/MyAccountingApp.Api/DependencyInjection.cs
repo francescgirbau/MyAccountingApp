@@ -28,7 +28,9 @@ public static class DependencyInjection
     public static void AddApplicationServices(this WebApplicationBuilder builder)
     {
         bool vaultEnabled = VaultStartupPolicy.ResolveEnabled(builder.Environment.EnvironmentName, builder.Configuration.GetValue<bool>("Vault:Enabled"));
-        IVaultService vaultService = vaultEnabled ? new VaultService("data") : new DisabledVaultService();
+        string dataDirectory = DataDirectoryPolicy.Resolve(builder.Configuration[DataDirectoryPolicy.ConfigurationKey], builder.Environment.ContentRootPath);
+        DataDirectoryPolicy.ReportStatus(Log.Logger, dataDirectory, vaultEnabled);
+        IVaultService vaultService = vaultEnabled ? new VaultService(dataDirectory) : new DisabledVaultService();
         builder.Services.AddSingleton<IVaultService>(vaultService);
 
         CurrencyApiOptions currencyOptions = builder.Configuration.GetSection("CurrencyApi").Get<CurrencyApiOptions>() ?? new CurrencyApiOptions();
@@ -38,7 +40,7 @@ public static class DependencyInjection
         bool useFrankfurter = string.Equals(currencyOptions.Provider, "Frankfurter", StringComparison.OrdinalIgnoreCase);
         bool useSelfHosted = string.Equals(currencyOptions.Provider, "SelfHosted", StringComparison.OrdinalIgnoreCase);
 
-        CompositeConversionRepository repo = new CompositeConversionRepository("data/conversions.json", vaultService);
+        CompositeConversionRepository repo = new CompositeConversionRepository(Path.Combine(dataDirectory, "conversions.json"), vaultService);
 
         builder.Services.AddHttpClient("Frankfurter", client =>
         {
@@ -72,12 +74,12 @@ public static class DependencyInjection
                     ?? throw new InvalidOperationException(
                         "CurrencyApi:ApiKey not found. Set it in appsettings.json or the CURRENCY_API_KEY environment variable.");
 
-            quotaRepo = new JsonApiQuotaRepository("data/api_quota.json", currencyOptions.RequestsLimit, currencyOptions.SafetyMargin, currencyOptions.ProviderName, vaultService);
+            quotaRepo = new JsonApiQuotaRepository(Path.Combine(dataDirectory, "api_quota.json"), currencyOptions.RequestsLimit, currencyOptions.SafetyMargin, currencyOptions.ProviderName, vaultService);
             quotaManager = new ApiQuotaManager(quotaRepo);
         }
 
         Currencies source = Currencies.EUR;
-        JsonPendingWorkRepository pendingRepo = new JsonPendingWorkRepository("data/pending_conversions.json", vaultService);
+        JsonPendingWorkRepository pendingRepo = new JsonPendingWorkRepository(Path.Combine(dataDirectory, "pending_conversions.json"), vaultService);
         PendingWorkQueue pendingQueue = new PendingWorkQueue(pendingRepo);
 
         builder.Services.AddSingleton<ICurrencyConverter>(sp =>
@@ -167,17 +169,17 @@ public static class DependencyInjection
                 sp.GetRequiredService<ILogger<CurrencyRateService>>(),
                 sp.GetRequiredService<IPendingWorkDispatcher>());
         });
-        CompositeTransactionRepository transactionRepo = new CompositeTransactionRepository("data/transactions.json", vaultService);
-        CompositePortfolioRepository portfolioRepo = new CompositePortfolioRepository("data/portfolio.json", vaultService);
+        CompositeTransactionRepository transactionRepo = new CompositeTransactionRepository(Path.Combine(dataDirectory, "transactions.json"), vaultService);
+        CompositePortfolioRepository portfolioRepo = new CompositePortfolioRepository(Path.Combine(dataDirectory, "portfolio.json"), vaultService);
         builder.Services.AddSingleton<ITransactionRepository>(transactionRepo);
         builder.Services.AddSingleton<IPortfolioRepository>(portfolioRepo);
         builder.Services.AddSingleton<IVaultSessionListener>(new VaultSessionService(repo, transactionRepo, portfolioRepo));
         builder.Services.AddSingleton<IOptionTransactionRepository>(
-            new JsonOptionTransactionRepository("data/options.json", vaultService));
+            new JsonOptionTransactionRepository(Path.Combine(dataDirectory, "options.json"), vaultService));
         builder.Services.AddSingleton<ILoanRepository>(
-            new JsonLoanRepository("data/loans.json", vaultService));
+            new JsonLoanRepository(Path.Combine(dataDirectory, "loans.json"), vaultService));
         builder.Services.AddSingleton<ILoanMovementRepository>(
-            new JsonLoanMovementRepository("data/loan-movements.json", vaultService));
+            new JsonLoanMovementRepository(Path.Combine(dataDirectory, "loan-movements.json"), vaultService));
         builder.Services.AddSingleton<InteractiveBrokersImportService>(sp =>
         {
             ICsvParser csvParser = new InteractiveBrokersCsvParser();
@@ -211,7 +213,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IBrokerImportService, BrokerImportDispatcher>();
         builder.Services.AddEndpointsApiExplorer();
         builder.Services.AddSwaggerGen();
-        builder.Services.AddSingleton<IMarketQuoteRepository>(new JsonMarketQuoteRepository("data/market_quotes.json", vaultService));
+        builder.Services.AddSingleton<IMarketQuoteRepository>(new JsonMarketQuoteRepository(Path.Combine(dataDirectory, "market_quotes.json"), vaultService));
         builder.Services.AddSingleton<IMarketPriceService, YahooMarketPriceService>();
         builder.Services.AddSingleton<IImportService, ImportService>();
         builder.Services.AddSingleton<ITransactionValidator, TransactionValidator>();
