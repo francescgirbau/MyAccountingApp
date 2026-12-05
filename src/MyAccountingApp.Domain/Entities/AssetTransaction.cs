@@ -18,12 +18,14 @@ public class AssetTransaction
         Transaction transaction,
         string symbol,
         decimal quantity,
-        AssetTransactionType type)
+        AssetTransactionType type,
+        string? source = null)
     {
         Transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
         Symbol = symbol;
         Quantity = quantity < 0 ? -quantity : quantity;
         Type = type;
+        this.Source = source;
 
         this.Validate();
     }

@@ -47,6 +47,7 @@
 | FX1 | fix: amb el vault actiu, la sync FX d'arrencada i la cua de pendents s'executen en desbloquejar (bloquejat no s'intenta res) i el cache de conversions escriu primer al disc | 🟢 Done |
 | S3 | fix(build): `build/gate.sh` funciona a Git Bash sense variables addicionals (rutes `C:/...` per a reportgenerator, sense `grep -P`) | 🟢 Done |
 | CONTEXT-1 | docs: regles de context i compactació a `CLAUDE.md` i decisions de producte a `docs/DECISIONS.md` | 🟢 Done |
+| REL-2 | fix(portfolio): la procedència (`Source`) dels lots es conserva en recarregar el portfolio i en restaurar una còpia de seguretat | 🟢 Done |
 
 ## Llegenda
 

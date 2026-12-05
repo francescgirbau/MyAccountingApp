@@ -20,6 +20,19 @@ public class AssetTransactionTests
         Assert.Equal(AssetTransactionType.Buy, assetTransaction.Type);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("broker-fictici-2024.csv")]
+    public void Constructor_ShouldKeepTheGivenSource(string? source)
+    {
+        Transaction transaction = new Transaction(new DateTime(2025, 8, 27), "AAPL", new Money(1500, "EUR"), TransactionCategory.INVESTMENT);
+
+        AssetTransaction assetTransaction = new AssetTransaction(transaction, "AAPL", 10, AssetTransactionType.Buy, source);
+
+        Assert.Equal(source, assetTransaction.Source);
+        Assert.Null(assetTransaction.Transaction.Source);
+    }
+
     [Fact]
     public void Constructor_ShouldMakeQuantityPositive_WhenNegativeQuantityProvided()
     {
