@@ -25,8 +25,8 @@ public static class PipelineExtensions
             });
         });
 
-        app.UseCors();
-
+        // No CORS on purpose, in any environment: the Web calls the API on its own origin,
+        // and an allowed foreign origin could read the data while the vault is unlocked.
         app.Use(async (context, next) =>
         {
             string path = context.Request.Path.Value ?? string.Empty;

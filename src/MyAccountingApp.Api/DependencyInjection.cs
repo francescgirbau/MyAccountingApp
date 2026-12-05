@@ -27,22 +27,9 @@ public static class DependencyInjection
 {
     public static void AddApplicationServices(this WebApplicationBuilder builder)
     {
-        bool isDev = builder.Environment.IsDevelopment();
-
         bool vaultEnabled = VaultStartupPolicy.ResolveEnabled(builder.Environment.EnvironmentName, builder.Configuration.GetValue<bool>("Vault:Enabled"));
         IVaultService vaultService = vaultEnabled ? new VaultService("data") : new DisabledVaultService();
         builder.Services.AddSingleton<IVaultService>(vaultService);
-
-        builder.Services.AddCors(options =>
-        {
-            options.AddDefaultPolicy(policy =>
-            {
-                if (isDev)
-                {
-                    policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
-                }
-            });
-        });
 
         CurrencyApiOptions currencyOptions = builder.Configuration.GetSection("CurrencyApi").Get<CurrencyApiOptions>() ?? new CurrencyApiOptions();
         PendingWorkOptions pendingWorkOptions = builder.Configuration.GetSection("PendingWork").Get<PendingWorkOptions>() ?? new PendingWorkOptions();
