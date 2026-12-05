@@ -170,7 +170,7 @@ else
                 Description = value.Description,
                 Amount = value.Amount,
                 Currency = value.Currency,
-                Category = "EXPENSE",
+                Category = _editingTx?.Transaction.Category ?? "EXPENSE",
                 Symbol = value.Symbol,
                 Isin = value.Isin,
                 Quantity = value.Quantity,

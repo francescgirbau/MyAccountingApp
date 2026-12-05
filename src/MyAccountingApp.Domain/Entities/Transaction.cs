@@ -206,6 +206,26 @@ public class Transaction
         this.Source = source;
     }
 
+    /// <summary>
+    /// Returns a copy of this transaction with the user-editable fields replaced. Every other field
+    /// (identity, provenance, FX pair data, review flag) is carried over as it is, and this instance
+    /// is not modified, so the caller can validate the result before persisting it.
+    /// </summary>
+    /// <param name="date">The edited date.</param>
+    /// <param name="description">The edited description.</param>
+    /// <param name="money">The edited monetary value.</param>
+    /// <param name="category">The edited category.</param>
+    /// <returns>The edited copy.</returns>
+    public Transaction CopyEdited(DateTime date, string description, Money money, TransactionCategory category)
+    {
+        Transaction edited = (Transaction)this.MemberwiseClone();
+        edited.Date = date;
+        edited.Description = description;
+        edited.Money = money;
+        edited.Category = category;
+        return edited;
+    }
+
     public TransactionFingerprint GetFingerprint() => new TransactionFingerprint(
         this.Date.Date,
         Math.Abs(this.Money.Amount),

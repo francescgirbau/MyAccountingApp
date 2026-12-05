@@ -154,7 +154,7 @@ public static class TransactionsEndpoints
             }
 
             Money money = new(request.Amount, request.Currency);
-            Transaction transaction = new(id, request.Date, request.Description, money, category);
+            Transaction transaction = existing.CopyEdited(request.Date, request.Description, money, category);
 
             ValidationResult validation = validator.Validate(transaction);
             if (!validation.IsValid)
@@ -251,7 +251,7 @@ public static class TransactionsEndpoints
             }
 
             Money money = new(request.Amount, request.Currency);
-            Transaction transaction = new(id, request.Date, request.Description, money, category);
+            Transaction transaction = existing.Transaction.CopyEdited(request.Date, request.Description, money, category);
 
             ValidationResult validation = validator.Validate(transaction);
             if (!validation.IsValid)
@@ -259,7 +259,7 @@ public static class TransactionsEndpoints
                 return Results.BadRequest(validation.Errors);
             }
 
-            AssetTransaction assetTx = new(transaction, request.Symbol, request.Quantity, type);
+            AssetTransaction assetTx = existing.CopyEdited(transaction, request.Symbol, request.Quantity, type);
             repo.AddOrUpdate(assetTx);
             return Results.Ok(assetTx.ToDto());
         });
@@ -419,8 +419,8 @@ public static class TransactionsEndpoints
             }
 
             Money money = new(request.Amount, request.Currency);
-            Transaction transaction = new(id, request.Date, request.Description, money, category);
-            OptionTransaction updated = new(transaction, request.Symbol, request.Isin, request.Quantity, type);
+            Transaction transaction = existing.Transaction.CopyEdited(request.Date, request.Description, money, category);
+            OptionTransaction updated = existing.CopyEdited(transaction, request.Symbol, request.Isin, request.Quantity, type);
             repo.Update(updated);
             return Results.Ok(updated.ToDto());
         });

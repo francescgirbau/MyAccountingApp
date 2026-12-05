@@ -80,6 +80,27 @@ public class AssetTransaction
         this.Source = source;
     }
 
+    /// <summary>
+    /// Returns a copy of this lot with the user-editable fields replaced. Every other field (such as
+    /// the provenance) is carried over as it is, and this instance is not modified.
+    /// </summary>
+    /// <param name="transaction">The edited cash transaction of the lot.</param>
+    /// <param name="symbol">The edited symbol.</param>
+    /// <param name="quantity">The edited quantity.</param>
+    /// <param name="type">The edited type.</param>
+    /// <returns>The edited copy.</returns>
+    /// <exception cref="ArgumentException">Thrown if the symbol is empty or the quantity is zero.</exception>
+    public AssetTransaction CopyEdited(Transaction transaction, string symbol, decimal quantity, AssetTransactionType type)
+    {
+        AssetTransaction edited = (AssetTransaction)this.MemberwiseClone();
+        edited.Transaction = transaction ?? throw new ArgumentNullException(nameof(transaction));
+        edited.Symbol = symbol;
+        edited.Quantity = Math.Abs(quantity);
+        edited.Type = type;
+        edited.Validate();
+        return edited;
+    }
+
     public Money UnitaryCost()
     {
         if (Quantity == 0)

@@ -64,12 +64,33 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
   - Còpies de `portfolio.json` o còpies de seguretat anteriors a la pèrdua podrien conservar el camp. No comprovat que n'hi hagi cap.
 - **Gravetat**: mitjana (traçabilitat; imports i quantitats no es veuen afectats).
 
-## Editar una transacció o un lot n'esborra la procedència
+## Editar una pota FX no revalida la parella
 
-- **Què**: els `PUT` construeixen un objecte nou a partir de la petició, que no porta `Source`, i substitueixen l'existent. A `PUT /transactions/{id}` tampoc es copien els camps FX (`FxPairId`, `FxLeg`, `FxBrokerRate`, `FxExternalKey`) ni `NeedsReview`. Detectat llegint el codi, sense test.
-- **On**: `src/MyAccountingApp.Api/Endpoints/TransactionsEndpoints.cs` (`MapPut` de `transactions` i d'`asset-transactions`).
-- **Com reproduir-lo**: importar un fitxer, editar una fila i tornar-la a llegir.
-- **Gravetat**: mitjana (pèrdua d'un fet persistit en les files editades).
+- **Què**: des de REL-3, editar una pota d'un canvi de divisa en conserva `FxPairId`, `FxLeg` i `FxBrokerRate`, però no recalcula ni valida la parella. Canviant-ne l'import, la moneda o la data, la parella pot deixar de complir `ValidatePair` (taxa del broker, dies entre potes, monedes) sense cap avís: Data Quality només marca potes sense parella (`UnmatchedFxLegs`). A més, canviar la categoria d'una pota des del formulari es rebutja amb 400 ("Fx pair data is only allowed on FX_CONVERSION"); per treure-la de la parella només hi ha el canvi de categoria en bloc, que deixa l'altra pota òrfena.
+- **On**: `MapPut` de `transactions` (`Api/Endpoints/TransactionsEndpoints.cs`), `FxConversionPairing` i `ValidationQuery` (Application).
+- **Com reproduir-lo**: crear un canvi amb taxa a `POST /api/transactions/fx` i editar l'import d'una pota.
+- **Gravetat**: baixa (cap import es perd; la parella pot quedar incoherent).
+
+## Les edicions anteriors a REL-3 no es recuperen
+
+- **Què**: fins a REL-3, cada edició d'una fila n'esborrava `Source` i `NeedsReview`; canviar la categoria d'una pota FX la desaparellava (conservant la categoria, l'edició es rebutjava amb 400); i editar una opció des del formulari en posava la categoria a `EXPENSE`. REL-3 evita noves pèrdues però no recupera res. No verificat quantes files de `data/` hi estan afectades.
+- **On**: `transactions.json`, `portfolio.json` i `options.json` (dades).
+- **Com reproduir-lo**: cercar opcions amb categoria `EXPENSE` i potes FX sense parella a Data Quality (les potes desaparellades pel canvi de categoria deixen l'altra òrfena).
+- **Gravetat**: mitjana (traçabilitat i categories; imports i quantitats no es veuen afectats).
+
+## No es poden editar els lots amb import zero
+
+- **Què**: el domini admet import zero a les potes `INVESTMENT`/`DIVESTMENT` (tancaments d'opcions d'IBKR), però el validador exigeix import positiu i `PUT /api/asset-transactions/{id}` respon 400, encara que només es canviï el símbol. Detectat llegint el codi, sense test. No verificat si n'hi ha cap a `data/`.
+- **On**: `TransactionValidator` (Application) i els `MapPut` de `transactions` i `asset-transactions`.
+- **Com reproduir-lo**: desar un lot `INVESTMENT` amb import 0 i editar-ne la descripció.
+- **Gravetat**: baixa.
+
+## Editar un moviment de préstec en canvia l'identificador de la transacció
+
+- **Què**: `UpdateMovement` crea una `Transaction` nova per al moviment: canvia el seu `Id` a cada edició i no conserva cap camp que el formulari no porti (avui només `Source`, que es torna a posar a `"Loan"`). Detectat llegint el codi, sense test.
+- **On**: `LoanCommandService.UpdateMovement` (Application), `PATCH /api/loans/{loanId}/movements/{movementId}`.
+- **Com reproduir-lo**: editar un moviment i comparar l'`Id` de la transacció abans i després.
+- **Gravetat**: baixa.
 
 ## Activar el vault deixa una còpia en clar (`.bak`)
 
