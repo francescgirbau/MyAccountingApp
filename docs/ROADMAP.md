@@ -21,6 +21,7 @@
 | R3 | feat: multi-base conversion support | 🟢 Done |
 | R4 | feat: generic offline queue with background retry | 🟢 Done |
 | R5 | feat: self-host Frankfurter-compatible endpoint | 🟢 Done |
+| S3 | fix(api): fora la política CORS de Development — cap origen aliè pot llegir l'API local (els POST sense preflight no queden coberts) | 🟢 Done |
 | L1 | feat: préstecs amb interessos — repayment desglossat capital + interès | 🟢 Done |
 | L2 | feat: editar i esborrar moviments de préstec | 🟢 Done |
 | L3 | UI: moviments de préstec en dues taules (Repayments / Interest) amb totals i línia de disbursement | 🟢 Done |
