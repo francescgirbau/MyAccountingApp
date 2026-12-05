@@ -18,7 +18,8 @@ Everything below serves that rule.
 **Location & encryption**
 
 - User data lives in `data/` (mounted at `/app/data` in Docker). **Never touch live files directly** — the user keeps their own copies and only edits through the app (or explicit, approved one-off scripts).
-- Files are encrypted at rest by `VaultService` (AES-GCM, key derived from the passphrase, unlock verifier) via `EncryptedJsonFileStorage`. `DisabledVaultService` is used when the vault is off (local/dev).
+- Files are encrypted at rest by `VaultService` (AES-GCM, key derived from the passphrase, unlock verifier) via `EncryptedJsonFileStorage`. `DisabledVaultService` is used only if the vault is explicitly turned off in Development (on by default everywhere).
+- The data directory is `Storage:DataDirectory`, resolved to an absolute path (relative values hang from the API content root): `<content root>/data` by default (`/app/data` in Docker), the repository root `data/` in Development. The API logs it at startup, and warns if it is missing or has no `vault.meta`; in Development you unlock the same real vault.
 - Repositories are **whole-document rewrites**: `AddOrUpdate`/`Delete` read all rows, modify, rewrite the full file. There is no incremental/append path.
 
 **Files** (`data/`), backed by `src/MyAccountingApp.Core/Persistence/Repositories/`:

@@ -14,8 +14,15 @@ namespace MyAccountingApp.Api.Tests;
 
 public class ApiWebApplicationFactory : WebApplicationFactory<Program>
 {
+    /// <summary>
+    /// Gets the throwaway data directory of this host: tests run in the Development
+    /// environment, whose settings point at the real data folder of the repository.
+    /// </summary>
+    public string DataDirectory { get; } = Path.Combine(Path.GetTempPath(), $"api-tests-{Guid.NewGuid():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting(DataDirectoryPolicy.ConfigurationKey, this.DataDirectory);
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IHostedService>();
@@ -42,5 +49,15 @@ public class ApiWebApplicationFactory : WebApplicationFactory<Program>
             services.RemoveAll<IMarketPriceService>();
             services.AddSingleton<IMarketPriceService>(new CountingMarketPriceService());
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        if (disposing && Directory.Exists(this.DataDirectory))
+        {
+            Directory.Delete(this.DataDirectory, recursive: true);
+        }
     }
 }
