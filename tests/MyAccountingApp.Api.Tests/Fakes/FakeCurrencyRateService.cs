@@ -8,6 +8,12 @@ namespace MyAccountingApp.Api.Tests.Fakes;
 
 public sealed class FakeCurrencyRateService : ICurrencyRateService
 {
+    /// <summary>Gets released once per backfill call, so tests can wait for a background sync.</summary>
+    public SemaphoreSlim BackfillCalls { get; } = new(0);
+
+    /// <summary>Gets or sets what a backfill does; succeeds immediately by default.</summary>
+    public Func<Task<bool>> OnBackfill { get; set; } = () => Task.FromResult(true);
+
     public Task<Dictionary<Currencies, decimal>> GetQuotes(DateTime date)
     {
         return Task.FromResult(new Dictionary<Currencies, decimal> { { Currencies.USD, 1.1m } });
@@ -62,7 +68,8 @@ public sealed class FakeCurrencyRateService : ICurrencyRateService
 
     public Task<bool> BackfillIfEmptyAsync(int days, CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(true);
+        this.BackfillCalls.Release();
+        return this.OnBackfill();
     }
 
     public Task<int> SyncGapAsync(int maxDays, CancellationToken cancellationToken = default)

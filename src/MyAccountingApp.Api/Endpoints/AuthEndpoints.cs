@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using MyAccountingApp.Api.Services;
 using MyAccountingApp.Contracts;
 using MyAccountingApp.Core.Persistence;
 using MyAccountingApp.Core.Vault;
@@ -37,7 +38,7 @@ public static class AuthEndpoints
             return Results.Ok(new { success = true });
         });
 
-        app.MapPost($"{prefix}/auth/unlock", (AuthRequest request, IVaultService vault, IVaultSessionListener sessionListener) =>
+        app.MapPost($"{prefix}/auth/unlock", (AuthRequest request, IVaultService vault, IVaultSessionListener sessionListener, VaultUnlockSignal unlockSignal) =>
         {
             if (!vault.IsInitialized)
             {
@@ -51,6 +52,7 @@ public static class AuthEndpoints
             }
 
             sessionListener.OnUnlocked();
+            unlockSignal.NotifyUnlocked();
             return Results.Ok(new { success = true });
         });
 
