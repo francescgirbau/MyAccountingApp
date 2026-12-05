@@ -40,6 +40,7 @@
 | 220–224 | fix(ibkr): parsers 2026 correctes, opcions fora del portfolio, tracker d'opcions posició a posició, preview de salut de dades i rebuild quirúrgic (provat i revertit — la base es deixa tal com està) | 🟢 Done |
 | 225–227 | feat(web): opcions en dues pàgines reals (transaccions a Movements, posicions a Investments), delete per any a Settings i creació manual d'opcions | 🟢 Done |
 | 228 | feat(web): export de les posicions del portfolio a CSV per importar a Investing.com | 🟢 Done |
+| S1 | docs: setup del repo per a Claude Code — `CLAUDE.md` i README real | 🟢 Done |
 
 ## Llegenda
 
