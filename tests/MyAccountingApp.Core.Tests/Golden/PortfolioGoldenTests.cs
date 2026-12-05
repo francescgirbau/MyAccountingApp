@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MyAccountingApp.Core.Persistence;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
@@ -42,7 +43,7 @@ public class PortfolioGoldenTests : GoldenTestBase
     }
 
     // ImportService stamps the file name on the lot itself (AssetTransaction.Source).
-    [Theory(Skip = "BUG: AssetTransaction.Source s'escriu però no es torna a llegir (vegeu BACKLOG)")]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void Current_KeepsLotSource(bool encrypted)
@@ -73,6 +74,23 @@ public class PortfolioGoldenTests : GoldenTestBase
         });
     }
 
+    [Fact]
+    public void Legacy_WithoutSource_SavingInventsNoProvenance()
+    {
+        string path = this.CopySample("portfolio", "legacy-pre-source.json", "portfolio.json");
+        CompositePortfolioRepository repository = new(path);
+
+        repository.Initialize(repository.GetAllTransactions().ToList());
+
+        using JsonDocument saved = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(2, saved.RootElement.GetArrayLength());
+        Assert.All(saved.RootElement.EnumerateArray(), lot =>
+        {
+            AssertNoSource(lot);
+            AssertNoSource(lot.GetProperty("Transaction"));
+        });
+    }
+
     // Quantities and amounts serialized from double (before 454aea8) and signed (before 8545e57 and
     // 9da2fff). The lot quantity is made positive on load; the stored amount keeps its sign.
     [Theory]
@@ -99,6 +117,14 @@ public class PortfolioGoldenTests : GoldenTestBase
     public void Legacy_DividendType_DoesNotLoseOtherLots(bool encrypted)
     {
         this.Check("legacy-dividend-type.json", encrypted, lots => Assert.Contains(lots, l => l.Symbol == "FAKE" && l.Quantity == 1m));
+    }
+
+    private static void AssertNoSource(JsonElement element)
+    {
+        if (element.TryGetProperty("Source", out JsonElement source))
+        {
+            Assert.Equal(JsonValueKind.Null, source.ValueKind);
+        }
     }
 
     private static void AssertLot(AssetTransaction lot, string symbol, decimal quantity, AssetTransactionType type)

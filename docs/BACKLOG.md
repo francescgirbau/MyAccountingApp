@@ -54,12 +54,29 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Com reproduir-lo**: comparar la secció amb la taula de decisions.
 - **Gravetat**: baixa (només documentació).
 
-## El `Source` dels lots del portfolio es perd en recarregar
+## Proposta: recuperar el `Source` dels lots que ja s'ha perdut
 
-- **Què**: `AssetTransaction.Source` s'escriu a `portfolio.json` però no es torna a llegir (setter privat i cap paràmetre al constructor). Després de reiniciar o desbloquejar, els lots surten sense procedència, i la següent escriptura del portfolio l'esborra del fitxer per a tots els lots. `ImportService` desa la procedència dels lots importats en aquest camp. La restauració d'una còpia de seguretat també deserialitza `AssetTransaction`, o sigui que previsiblement la perd igual (no comprovat).
-- **On**: `src/MyAccountingApp.Domain/Entities/AssetTransaction.cs`.
-- **Com reproduir-lo**: treure el `Skip` de `PortfolioGoldenTests.Current_KeepsLotSource`.
-- **Gravetat**: mitjana-alta (pèrdua d'un fet persistit; imports i quantitats no canvien).
+- **Què**: fins a REL-2, cada escriptura del portfolio després d'una recàrrega esborrava la procedència dels lots. REL-2 evita noves pèrdues però no recupera res.
+- **On**: `portfolio.json` (dades), `ImportService` i els parsers de `Core/Imports`.
+- **Com es podria fer** (sense provar amb dades reals):
+  - `Transaction.Source` no sembla útil: `ImportService` només marca el lot, no la transacció que porta a dins, i els parsers de brokers no creen cap fila bessona a `transactions.json` per a un lot. Segons el codi, és buit.
+  - Tornar a parsejar els CSV originals sense desar res i casar cada lot sense `Source` amb `AssetTransaction.GetFingerprint()` (símbol, data, quantitat, import, moneda, tipus i descripció); assignar el nom del fitxer només quan la coincidència és d'un sol fitxer. Els lots amb split aplicat, símbol editat o creats a mà no casarien. Requereix una migració revisada (Constitució 1, 2 i 10).
+  - Còpies de `portfolio.json` o còpies de seguretat anteriors a la pèrdua podrien conservar el camp. No comprovat que n'hi hagi cap.
+- **Gravetat**: mitjana (traçabilitat; imports i quantitats no es veuen afectats).
+
+## Editar una transacció o un lot n'esborra la procedència
+
+- **Què**: els `PUT` construeixen un objecte nou a partir de la petició, que no porta `Source`, i substitueixen l'existent. A `PUT /transactions/{id}` tampoc es copien els camps FX (`FxPairId`, `FxLeg`, `FxBrokerRate`, `FxExternalKey`) ni `NeedsReview`. Detectat llegint el codi, sense test.
+- **On**: `src/MyAccountingApp.Api/Endpoints/TransactionsEndpoints.cs` (`MapPut` de `transactions` i d'`asset-transactions`).
+- **Com reproduir-lo**: importar un fitxer, editar una fila i tornar-la a llegir.
+- **Gravetat**: mitjana (pèrdua d'un fet persistit en les files editades).
+
+## Activar el vault deixa una còpia en clar (`.bak`)
+
+- **Què**: en migrar un fitxer en clar a `.enc`, se'n desa una còpia sense xifrar `<fitxer>.bak` que no s'esborra. No comprovat si n'hi ha cap a `data/`.
+- **On**: `src/MyAccountingApp.Core/Persistence/EncryptedJsonFileStorage.cs` (`ReadText`).
+- **Com reproduir-lo**: amb un directori temporal, desar un JSON en clar i llegir-lo amb un vault desbloquejat.
+- **Gravetat**: mitjana (dades financeres en clar al disc).
 
 ## Formes antigues que ja no es carreguen
 
