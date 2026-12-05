@@ -1,0 +1,4 @@
+[
+  { "Transaction": { "Id": "41000000-0000-0000-0000-000000000001", "Date": "2023-10-15T00:00:00", "Description": "Opcio comprada", "Money": { "Amount": 1500, "Currency": "USD" }, "Category": 0 }, "Symbol": "OLD 17NOV23 100 C", "Isin": "XX0000000003", "Quantity": 3, "Type": 0 },
+  { "Transaction": { "Id": "41000000-0000-0000-0000-000000000002", "Date": "2023-11-01T00:00:00", "Description": "Opcio venuda", "Money": { "Amount": 420.5, "Currency": "CAD" }, "Category": 1 }, "Symbol": "OLD 17NOV23 100 C", "Isin": "XX0000000003", "Quantity": 1, "Type": 1 }
+]

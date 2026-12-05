@@ -1,0 +1,6 @@
+[
+  { "Symbol": "FAKE", "Date": "2026-09-26", "Price": { "Amount": 150.25, "Currency": "USD" }, "Provider": "Yahoo", "RetrievedAtUtc": "2026-09-26T20:00:00+00:00" },
+  { "Symbol": "FAKE", "Date": "2026-09-27", "Price": { "Amount": 151.1234, "Currency": "USD" }, "Provider": "Yahoo", "RetrievedAtUtc": "2026-09-27T22:15:30+02:00" },
+  { "Symbol": "FONSFICT.XX", "Date": "2026-09-27", "Price": { "Amount": 121.500001, "Currency": "EUR" }, "Provider": null, "RetrievedAtUtc": "2026-09-27T08:00:00+00:00" },
+  { "Symbol": "BTC-EUR", "Date": "2026-09-27", "Price": { "Amount": 98765.43, "Currency": "EUR" }, "RetrievedAtUtc": "2026-09-27T09:00:00+00:00" }
+]

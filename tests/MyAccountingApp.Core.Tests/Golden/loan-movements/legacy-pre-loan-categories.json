@@ -1,0 +1,4 @@
+[
+  { "Id": "62000000-0000-0000-0000-000000000001", "LoanId": "50000000-0000-0000-0000-000000000002", "Transaction": { "Id": "63000000-0000-0000-0000-000000000001", "Date": "2024-09-15T00:00:00", "Description": "Desemborsament antic", "Money": { "Amount": 1234.56, "Currency": "CHF" }, "Category": 3, "Source": null }, "Type": 0 },
+  { "Id": "62000000-0000-0000-0000-000000000002", "LoanId": "50000000-0000-0000-0000-000000000002", "Transaction": { "Id": "63000000-0000-0000-0000-000000000002", "Date": "2024-10-15T00:00:00", "Description": "Retorn antic", "Money": { "Amount": 200, "Currency": "CHF" }, "Category": 0, "Source": null }, "Type": 1 }
+]

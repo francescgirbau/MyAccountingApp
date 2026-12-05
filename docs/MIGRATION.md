@@ -90,6 +90,24 @@ One sample per repository, covering real cases:
 legacy JSON  →  load  →  domain  →  save  →  load again  →  same semantic data
 ```
 
+**Where:** `tests/MyAccountingApp.Core.Tests/Golden/` — one folder of samples per file of the storage
+inventory (`transactions/`, `portfolio/`, `options/`, `loans/`, `loan-movements/`, `conversions/`,
+`pending_conversions/`, `api_quota/`, `market_quotes/`) and one `*GoldenTests.cs` class per folder.
+Every round trip runs twice, in plain text and through `EncryptedJsonFileStorage` with a throwaway
+test vault. `ImplicitHealingGoldenTests.cs` pins today's behaviour for duplicates and truncated files.
+A test marked `Skip = "BUG: ..."` is a known incompatibility listed in `docs/BACKLOG.md`.
+
+**How to add a sample:**
+
+1. Add `Golden/<folder>/<name>.json` with **fictitious** data only. `.gitignore` ignores `*.json`
+   except under `tests/**/Golden/`; check with `git status` that the sample shows up.
+2. For an older shape, name it `legacy-<what-is-missing>.json`, copy the shape from git history
+   (`git log -p` on the entity and its repository) and note the commit in a comment on the test.
+3. Add a `[Theory]` with `[InlineData(false)]` and `[InlineData(true)]` to the folder's test class,
+   asserting concrete values (amounts, dates, quantities, currencies, enums), not just counts.
+4. When a change alters a persisted shape, keep the previous sample as a legacy one; never edit an
+   existing sample to make a test pass.
+
 **Rule:** every persistence refactor ships these tests (Constitution rule 5).
 
 ---

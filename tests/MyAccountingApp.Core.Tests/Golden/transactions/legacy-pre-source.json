@@ -1,0 +1,6 @@
+[
+  { "Id": "12000000-0000-0000-0000-000000000001", "Date": "2023-05-10T00:00:00", "Description": "Supermercat fictici", "Money": { "Amount": 54.31, "Currency": "EUR" }, "Category": "EXPENSE" },
+  { "Id": "12000000-0000-0000-0000-000000000002", "Date": "2023-05-11T00:00:00", "Description": "Devolucio", "Money": { "Amount": 10, "Currency": "GBP" }, "Category": "INCOME" },
+  { "Id": "12000000-0000-0000-0000-000000000003", "Date": "2023-05-12T00:00:00", "Description": "Traspas", "Money": { "Amount": 300, "Currency": "SEK" }, "Category": "TRANSFER" },
+  { "Id": "12000000-0000-0000-0000-000000000004", "Date": "2023-05-13T00:00:00", "Description": "Diposit", "Money": { "Amount": 250.75, "Currency": "JPY" }, "Category": "DEPOSIT" }
+]

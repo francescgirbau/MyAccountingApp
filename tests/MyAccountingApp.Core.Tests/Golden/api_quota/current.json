@@ -1,0 +1,1 @@
+{ "Provider": "exchangerate.host", "PeriodStart": "2026-07-01", "PeriodEnd": "2026-07-31", "RequestsUsed": 25, "RequestsLimit": 100, "SafetyMargin": 10, "UpdatedAtUtc": "2026-07-15T12:34:56Z", "Available": 65 }

@@ -1,0 +1,5 @@
+[
+  { "Date": "2026-07-01", "Source": "EUR", "RequestedAtUtc": "2026-07-02T10:00:00Z", "Status": "Pending", "ProcessedAtUtc": null, "LastError": null },
+  { "Date": "2026-07-03", "Source": "EUR", "RequestedAtUtc": "2026-07-04T11:30:00Z", "Status": "Processed", "ProcessedAtUtc": "2026-07-04T11:30:02Z", "LastError": null },
+  { "Date": "2026-07-05", "Source": "EUR", "RequestedAtUtc": "2026-07-06T09:45:00Z", "Status": "Failed", "ProcessedAtUtc": "2026-07-06T09:46:00Z", "LastError": "quota exhausted" }
+]

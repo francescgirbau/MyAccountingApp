@@ -1,0 +1,6 @@
+[
+  { "Id": "13000000-0000-0000-0000-000000000001", "Date": "2023-09-01T00:00:00", "Description": "Dividend antic", "Money": { "Amount": 8.40, "Currency": "CAD" }, "Category": "DIVIDEND", "Source": "broker-fictici-2023.csv" },
+  { "Id": "13000000-0000-0000-0000-000000000002", "Date": "2023-09-01T00:00:00", "Description": "Retencio antiga", "Money": { "Amount": 1.26, "Currency": "CAD" }, "Category": "WITHHOLDING_TAX", "Source": "broker-fictici-2023.csv" },
+  { "Id": "13000000-0000-0000-0000-000000000003", "Date": "2023-09-02T00:00:00", "Description": "Compra com a despesa", "Money": { "Amount": 90, "Currency": "CAD" }, "Category": "EXPENSE", "Source": null },
+  { "Id": "13000000-0000-0000-0000-000000000004", "Date": "2023-09-03T00:00:00", "Description": "Compra com a inversio", "Money": { "Amount": 1500, "Currency": "USD" }, "Category": "INVESTMENT", "Source": "broker-fictici-2023.csv" }
+]

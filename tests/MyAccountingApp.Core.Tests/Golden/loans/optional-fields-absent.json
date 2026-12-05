@@ -1,0 +1,3 @@
+[
+  { "Id": "51000000-0000-0000-0000-000000000001", "Counterparty": "Persona Inventada", "Direction": 1, "Principal": { "Amount": 300, "Currency": "GBP" }, "StartDate": "2024-02-29T00:00:00" }
+]

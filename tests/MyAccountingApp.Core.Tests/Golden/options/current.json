@@ -1,0 +1,5 @@
+[
+  { "Transaction": { "Id": "40000000-0000-0000-0000-000000000001", "Date": "2024-05-02T00:00:00", "Description": "FAKE 21JUN24 50 C sell to open", "Money": { "Amount": 152.35, "Currency": "USD" }, "Category": 10, "Source": "broker-fictici-2024.csv" }, "Symbol": "FAKE 21JUN24 50 C", "Isin": "XX0000000001", "Quantity": 2, "Type": 1 },
+  { "Transaction": { "Id": "40000000-0000-0000-0000-000000000002", "Date": "2024-06-21T00:00:00", "Description": "FAKE 21JUN24 50 C expiry", "Money": { "Amount": 0, "Currency": "USD" }, "Category": 8, "Source": null, "NeedsReview": true }, "Symbol": "FAKE 21JUN24 50 C", "Isin": "", "Quantity": 2, "Type": 0 },
+  { "Transaction": { "Id": "40000000-0000-0000-0000-000000000003", "Date": "2024-07-08T00:00:00", "Description": "TEST 19JUL24 12.5 P corporate action", "Money": { "Amount": 31.10, "Currency": "EUR" }, "Category": 8, "Source": null }, "Symbol": "TEST 19JUL24 12.5 P", "Isin": "XX0000000002", "Quantity": 1.5, "Type": 2 }
+]

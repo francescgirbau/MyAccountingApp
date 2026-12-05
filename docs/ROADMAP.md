@@ -30,7 +30,7 @@
 | A2 | docs: add ARCHITECTURE.md (target structure + constitution) | 🟢 Done |
 | A3 | docs: add MIGRATION.md (data playbook + storage inventory) | 🟢 Done |
 | A4 | feat: Contracts project — shared DTOs API ↔ Web (end duplication) | 🟢 Done |
-| A5 | test: golden datasets + persistence compatibility tests | ⬜ Pending (before next persistence change) |
+| A5 | test: golden datasets + persistence compatibility tests | 🟢 Done |
 | A6 | refactor: move Json\* repositories Core → Infrastructure | ⬜ Pending (only with a driver) |
 | Q1 | feat: persist daily market quotes (lazy price cache + audit trail) | 🟢 Done |
 | S2 | chore: vault actiu també en Development i ruta de dades única (`Storage:DataDirectory`) | 🟢 Done |
@@ -56,7 +56,6 @@
 
 ## Properes passes
 
-- **A5 — Golden datasets + tests de compatibilitat de persistència**: fer-los abans del proper canvi de format de dades (p. ex. abans d'un driver SQL dins d'A6).
 - **A6 — Moure els repositoris `Json*` de Core a Infrastructure**: només amb un driver concret que ho justifiqui.
 
 ## Pendents operatius (fora del codi)

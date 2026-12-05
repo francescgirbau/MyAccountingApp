@@ -1,0 +1,4 @@
+[
+  { "Transaction": { "Id": "35000000-0000-0000-0000-000000000001", "Date": "2024-01-01T00:00:00", "Description": "Lot", "Money": { "Amount": 10, "Currency": "EUR" }, "Category": "INVESTMENT", "Source": null }, "Symbol": "FAKE", "Quantity": 1, "Type": "Buy", "Source": null },
+  { "Transaction": { "Id": "35000000-0000-0000-0000-000000000001", "Date": "2024-01-02T00:00:00", "Description": "Mateix Id", "Money": { "Amount": 20, "Currency": "EUR" }, "Category": "INVESTMENT", "Source": null }, "Symbol": "FAKE", "Quantity": 2, "Type": "Buy", "Source": null }
+]

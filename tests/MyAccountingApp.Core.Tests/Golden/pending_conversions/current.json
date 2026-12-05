@@ -1,0 +1,6 @@
+[
+  { "Id": "80000000-0000-0000-0000-000000000001", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-01\"}", "RequestedAtUtc": "2026-07-02T10:00:00Z", "Status": "Pending", "Attempts": 0, "NextRetryAtUtc": null, "ProcessedAtUtc": null, "LastError": null },
+  { "Id": "80000000-0000-0000-0000-000000000002", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-02\"}", "RequestedAtUtc": "2026-07-03T10:00:00Z", "Status": "Processing", "Attempts": 1, "NextRetryAtUtc": null, "ProcessedAtUtc": null, "LastError": null },
+  { "Id": "80000000-0000-0000-0000-000000000003", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-03\"}", "RequestedAtUtc": "2026-07-04T10:00:00Z", "Status": "Processed", "Attempts": 0, "NextRetryAtUtc": null, "ProcessedAtUtc": "2026-07-04T10:00:05Z", "LastError": null },
+  { "Id": "80000000-0000-0000-0000-000000000004", "Operation": "CurrencyRate", "PayloadJson": "{\"date\":\"2026-07-04\"}", "RequestedAtUtc": "2026-07-05T10:00:00Z", "Status": "Failed", "Attempts": 2, "NextRetryAtUtc": "2026-07-05T11:00:00Z", "ProcessedAtUtc": "2026-07-05T10:30:00Z", "LastError": "provider unavailable" }
+]

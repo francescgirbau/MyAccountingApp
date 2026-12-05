@@ -1,0 +1,4 @@
+[
+  { "Id": "14000000-0000-0000-0000-000000000001", "Date": "2024-11-05T00:00:00", "Description": "FX USD->CHF", "Money": { "Amount": 1000, "Currency": "USD" }, "Category": "FX_CONVERSION", "Source": "broker-fictici-2024.csv", "FxPairId": "24000000-0000-0000-0000-000000000001", "FxLeg": "Out", "FxBrokerRate": 0.8765, "FxExternalKey": "FICT-FX-0042" },
+  { "Id": "14000000-0000-0000-0000-000000000002", "Date": "2024-11-05T00:00:00", "Description": "FX USD->CHF", "Money": { "Amount": 876.50, "Currency": "CHF" }, "Category": "FX_CONVERSION", "Source": "broker-fictici-2024.csv", "FxPairId": "24000000-0000-0000-0000-000000000001", "FxLeg": "In" }
+]

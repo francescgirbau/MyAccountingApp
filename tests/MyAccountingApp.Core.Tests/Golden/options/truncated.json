@@ -1,0 +1,3 @@
+[
+  { "Transaction": { "Id": "44000000-0000-0000-0000-000000000001", "Date": "2024-01-01T00:00:00", "Description": "Sencera", "Money": { "Amount": 10, "Currency": "USD" }, "Category": 8, "Source": null }, "Symbol": "CUT", "Isin": "", "Quantity": 1, "Type": 0 },
+  { "Transac
