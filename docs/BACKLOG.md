@@ -197,10 +197,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
 ## Els dies de conversions ja desats abans de PAT-4 no tenen la taxa d'ADA
 
-- **Què**: la cache de conversions desa un registre per dia amb totes les taxes. Els dies desats abans d'afegir ADA no en porten, i `GetConversionAsync` serveix el dia desat sense tornar-lo a demanar: un compte `Crypto` en ADA amb una quantitat d'una data antiga mostra `NoFxRate` (sense valor en EUR) fins que es torna a sincronitzar aquell tram.
+- **Què**: la cache de conversions desa un registre per dia amb totes les taxes. Els dies desats abans d'afegir ADA no en porten, i `GetConversionAsync` serveix el dia desat sense tornar-lo a demanar: un compte `Crypto` en ADA valorat un dia desat abans de PAT-4 (avui inclòs, si ja era a la cache) mostra `NoFxRate` (sense valor en EUR) fins que es torna a sincronitzar aquell tram.
 - **On**: `CurrencyRateService.GetConversionAsync` (Application); `POST /api/conversions/sync` ho arregla per rangs.
-- **Com reproduir-lo**: crear un compte `Crypto` amb moneda `ADA`, entrar-hi una quantitat amb una data de fa mesos i mirar el panell de quantitats: «No exchange rate».
-- **Com s'hauria de fer**: ara, `POST /api/conversions/sync` amb `from`/`to` que cobreixin les dates de les quantitats d'ADA (cal quota/xarxa; CoinGecko gratuït limita l'històric). Ticket propi si es vol automàtic: tornar a demanar un dia quan li falta una cripto configurada.
+- **Com reproduir-lo**: crear un compte `Crypto` amb moneda `ADA`, entrar-hi una quantitat i valorar-lo un dia que ja era a la cache abans de PAT-4: «No exchange rate».
+- **Com s'hauria de fer**: ara, `POST /api/conversions/sync` amb `from`/`to` que cobreixin els dies que es vulguin valorar (cal quota/xarxa; CoinGecko gratuït limita l'històric). Ticket propi si es vol automàtic: tornar a demanar un dia quan li falta una cripto configurada.
 - **Gravetat**: baixa (és una passada manual, una sola vegada).
 
 ## Un error de CoinGecko en una moneda fa fallar tota la sincronització del tram
