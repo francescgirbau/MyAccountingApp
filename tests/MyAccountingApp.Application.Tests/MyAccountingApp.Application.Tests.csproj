@@ -28,6 +28,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<None Update="Golden\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+
+	<ItemGroup>
 		<ProjectReference Include="..\..\src\MyAccountingApp.Application\MyAccountingApp.Application.csproj" />
 		<ProjectReference Include="..\MyAccountingApp.TestUtilities\MyAccountingApp.TestUtilities.csproj" />
 	</ItemGroup>

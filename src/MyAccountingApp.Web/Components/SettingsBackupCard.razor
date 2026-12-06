@@ -1,25 +1,30 @@
-<MudText Typo="Typo.h6" Class="mb-4">Database Backup</MudText>
+<MudText Typo="Typo.h6" Class="mb-4">Backup</MudText>
 
 <MudPaper Class="pa-4 mb-4" Outlined="true">
     <MudText Typo="Typo.body2" Class="mb-4">
-        Download a full backup of all transactions and asset transactions.
-        Use the restore feature to reload the backup after a hard reset.
-        @if (VaultEnabled)
-        {
-            <text>The downloaded file is encrypted and can only be restored while the vault is unlocked.</text>
-        }
+        Download a full backup of everything you have entered: transactions, asset transactions, options, loans and loan movements,
+        accounts and rules, and balances and values. Prices and exchange rates are not included: they are fetched again.
+        The file is always encrypted with the vault, so it can only be made, and restored, while the vault is unlocked.
+        Restoring replaces your current data; the files you had are copied first to the <code>backups</code> folder of the data folder.
     </MudText>
+
+    @if (!CanDownload)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+            A backup needs the vault to be unlocked: it is never made in clear text.
+        </MudAlert>
+    }
 
     <MudButton Variant="Variant.Filled" Color="Color.Primary"
                OnClick="@(() => OnDownload.InvokeAsync())" StartIcon="@Icons.Material.Filled.Download"
-               Class="mr-4">
-        Download Backup
+               Disabled="@(!CanDownload)" Class="mr-4">
+        Download full backup
     </MudButton>
 
     <MudButton Variant="Variant.Outlined" Color="Color.Warning"
                OnClick="@(() => OnRestore.InvokeAsync())" StartIcon="@Icons.Material.Filled.Upload"
                Disabled="@IsRestoring">
-        @(IsRestoring ? "Restoring..." : "Restore Backup")
+        @(IsRestoring ? "Restoring..." : "Restore backup")
     </MudButton>
 
     <div id="restore-upload" style="display:none">
@@ -28,7 +33,7 @@
 </MudPaper>
 
 @code {
-    [Parameter] public bool VaultEnabled { get; set; }
+    [Parameter] public bool CanDownload { get; set; }
     [Parameter] public bool IsRestoring { get; set; }
     [Parameter] public EventCallback OnDownload { get; set; }
     [Parameter] public EventCallback OnRestore { get; set; }

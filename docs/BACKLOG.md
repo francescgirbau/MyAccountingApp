@@ -45,12 +45,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `BalanceCsvReader` (Core).
 - **Gravetat**: informativa.
 
-## La còpia de seguretat no inclou comptes, regles, préstecs ni moviments de préstec
+## La còpia de seguretat no inclou comptes, regles, préstecs ni moviments de préstec — resolta (BAK-1)
 
-- **Què**: `GET /api/backup` només exporta transaccions, lots i opcions, i `POST /api/backup` només els restaura. `accounts.json` (comptes i regles, PAT-1), `balances.json` (checkpoints de saldo, PAT-2), `loans.json` i `loan-movements.json` queden fora: restaurar una còpia no els recupera, i no estan coberts per la còpia fora de l'ordinador que es planeja.
-- **On**: `BackupEndpoints` (Api).
-- **Com reproduir-lo**: crear un compte i una regla, descarregar la còpia i comprovar que no hi apareixen.
-- **Gravetat**: mitjana (les regles es poden refer a mà, però triguen; els préstecs no es poden refer sense tornar-los a escriure).
+- **Què era**: `GET /api/backup` només exportava transaccions, lots i opcions, i `POST /api/backup` només les restaurava; la restauració sobreescrivia sense guardar-ne cap còpia i, sense vault desbloquejat, l'exportació sortia en clar. Corregit a BAK-1: format v2 amb tots els fets, sempre xifrat (sense vault desbloquejat no hi ha còpia) i còpia prèvia dels fitxers a `data/backups/pre-restore-<AAAAMMDD-HHmmss>/` abans de restaurar.
+- **Pendent**: la còpia de seguretat **fora de l'ordinador** (decisió 2026-12-05, punt 4) continua pendent: BAK-1 només ha fet que el fitxer descarregat sigui complet i segur.
 
 ## Les files sense `Source` no es poden assignar a cap compte
 

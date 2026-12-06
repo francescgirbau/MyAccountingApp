@@ -1,0 +1,43 @@
+<MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Restore backup?</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText>
+            Restoring <strong>replaces</strong> the data you have now with the contents of the backup file you choose next.
+        </MudText>
+        <MudText Class="mt-2" Typo="Typo.body2">
+            <strong>Full backup</strong> (downloaded with this version): replaces transactions, asset transactions, options,
+            loans and loan movements, accounts and rules, and balances and values.
+        </MudText>
+        <MudText Class="mt-2" Typo="Typo.body2">
+            <strong>Older backup</strong>: replaces only transactions, asset transactions and options. Accounts, rules,
+            loans and balances stay as they are.
+        </MudText>
+        <MudText Class="mt-2" Typo="Typo.body2">
+            Before anything is replaced, the files you have now are copied to
+            <code>backups/pre-restore-&lt;date&gt;-&lt;time&gt;</code> inside the data folder. The app never deletes that copy.
+            If the file is not a valid backup, nothing is changed.
+        </MudText>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => SetVisibleAsync(false))">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Warning" OnClick="@ConfirmAsync">
+            Choose file and restore
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback OnConfirm { get; set; }
+
+    private async Task ConfirmAsync() => await OnConfirm.InvokeAsync();
+
+    private async Task SetVisibleAsync(bool value)
+    {
+        Visible = value;
+        await VisibleChanged.InvokeAsync(value);
+    }
+}

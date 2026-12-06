@@ -58,6 +58,14 @@ When the vault is locked at startup the memory cache stays empty until unlock �
   - Truncated `transactions`, `portfolio` and `market_quotes` files with complete rows are repaired (keep up to the last `}` + close the array). Before rewriting, the original is copied next to it as `<file>.corrupte-<yyyyMMddHHmmss>` (byte for byte, encrypted if it was; `-2`, `-3`… on a clash) and a warning logs the file name and the rows recovered.
   - Otherwise `DataFileUnreadableException` is thrown. Every write reads first, `Initialize`/`Save` included, so nothing can overwrite the file. A composite repository whose load failed throws on every access and retries, so it recovers as soon as the file can be read.
 - The API answers **503** with `{ error, type, file }`. Unlocking the vault still succeeds: only the requests needing that file fail. Operations writing several files (import, backup restore, deletion by year, loan creation and deletion) read them first.
+
+**Backup file (BAK-1, `GET`/`POST /api/backup`)**
+
+- Not a data file: the downloadable envelope, always encrypted with the vault. JSON object, enums as text, every section a list of the same rows the data files hold (same row shapes, names are `camelCase` at the top level only).
+- **Version 2** (`"version": 2`): `transactions`, `assetTransactions`, `optionTransactions`, `loans`, `loanMovements`, `accounts`, `rules`, `balanceCheckpoints`; all eight lists are required. `accounts` and `rules` are the two halves of `accounts.json`; `balanceCheckpoints` is `balances.json` (so it also carries the values of properties and liabilities). Not included, because they are derived or rebuildable: `conversions.json`, `pending_conversions.json`, `api_quota.json`, `market_quotes.json`.
+- **Version 1** (no `version` property, written until BAK-1): `transactions` (required), `assetTransactions`, `optionTransactions`. Still restored; a restore of it replaces those three files and **does not touch** accounts, rules, loans, loan movements or balances. A version above 2 is refused.
+- **Restoring**: the whole file is parsed and every row built through the domain before anything is written; then every file to replace is read (REL-4: an unreadable file stops the restore); then the stored files of the seven fact files that exist are copied byte for byte to `data/backups/pre-restore-<yyyyMMdd-HHmmss>/` (`-2`, `-3`… on a clash; the app never deletes or overwrites anything there); only then each repository replaces its file atomically (REL-5). Several files are still not one atomic operation (see `docs/BACKLOG.md`): the pre-restore copy is what covers that.
+- No cross-checks between sections (a movement whose loan is missing, a checkpoint whose account is missing): a backup of real data must always be restorable as it was.
 - **The app never deletes** the original or a `.corrupte-*` copy: the user handles them by hand. To recover, replace the damaged file with a good one (its own name, e.g. `options.json.enc`) or move it away to start empty.
 
 ---
@@ -79,7 +87,7 @@ old shape --on load--> detect old shape --> project to new shape --> domain --> 
 
 - Migration is **lazy and write-through**: the old file is only rewritten once it validates and round-trips.
 - Ship the old-shape sample + a test that proves `old JSON → load → save → load again` preserves semantics.
-- Never "migrate and trash": keep a backup copy (vault `/backup` endpoint or the user's own copy) before the first write of the new shape.
+- Never "migrate and trash": keep a backup copy (the full backup of Settings → Backup, or the user's own copy) before the first write of the new shape.
 
 ---
 

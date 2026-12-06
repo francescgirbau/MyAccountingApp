@@ -8,7 +8,7 @@
 
 <MudText Typo="Typo.h3" GutterBottom="true">Settings</MudText>
 
-<SettingsBackupCard VaultEnabled="@_status.IsEnabled"
+<SettingsBackupCard CanDownload="@_status.IsUnlocked"
                    IsRestoring="@_isRestoring"
                    OnDownload="@DownloadBackup"
                    OnRestore="@TriggerRestore"
@@ -40,6 +40,9 @@
     </MudAlert>
 }
 
+<SettingsRestoreDialog @bind-Visible="_showRestoreDialog"
+                       OnConfirm="@ChooseRestoreFileAsync" />
+
 <SettingsResetDialog @bind-Visible="_showResetDialog"
                      IsResetting="@_isResetting"
                      OnConfirm="@ConfirmResetAsync" />
@@ -65,6 +68,7 @@
     private string? _lastRestoreMessage;
     private Severity _restoreSeverity = Severity.Normal;
     private bool _showResetDialog;
+    private bool _showRestoreDialog;
     private ResetResultDto? _resetResult;
     private int? _deleteYear;
     private DeleteYearResultDto? _deleteYearResult;
@@ -114,8 +118,14 @@
         Navigation.NavigateTo("/api/backup", forceLoad: true);
     }
 
-    private async Task TriggerRestore()
+    private void TriggerRestore()
     {
+        _showRestoreDialog = true;
+    }
+
+    private async Task ChooseRestoreFileAsync()
+    {
+        _showRestoreDialog = false;
         await JS.InvokeVoidAsync("eval", "document.querySelector('#restore-upload input').click()");
     }
 
@@ -138,7 +148,8 @@
 
             if (response.IsSuccessStatusCode)
             {
-                _lastRestoreMessage = "Backup restored successfully";
+                BackupRestoreResultDto? result = await response.Content.ReadFromJsonAsync<BackupRestoreResultDto>();
+                _lastRestoreMessage = result?.Message ?? "Backup restored successfully";
                 _restoreSeverity = Severity.Success;
                 Snackbar.Add("Backup restored successfully", Severity.Success);
             }
