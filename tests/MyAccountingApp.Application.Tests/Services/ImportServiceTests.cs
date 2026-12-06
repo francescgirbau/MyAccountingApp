@@ -348,33 +348,6 @@ public class ImportServiceTests
     }
 
     [Fact]
-    public async Task ImportFromFoldersAsync_ReimportingOrdinaryTransaction_StillAppends()
-    {
-        string dir = CreateTempDir();
-        string file = Path.Combine(dir, "tx.csv");
-        File.WriteAllText(file, "dummy");
-
-        Transaction income = new(
-            Guid.NewGuid(),
-            new DateTime(2024, 1, 15),
-            "Test",
-            new Money(100, "EUR"),
-            TransactionCategory.INCOME);
-
-        FakeBroker broker = new();
-        broker.Transactions = new[] { income };
-        FakeTxRepo txRepo = new();
-        TransactionValidator validator = new();
-        FakeLogger<ImportService> logger = new();
-        ImportService service = new(broker, txRepo, new FakePfRepo(), new FakeOptionRepo(), validator, logger);
-
-        await service.ImportFromFoldersAsync(new[] { dir });
-        await service.ImportFromFoldersAsync(new[] { dir });
-
-        Assert.Equal(2, txRepo.GetAll().Count());
-    }
-
-    [Fact]
     public async Task ImportFromFoldersAsync_ReimportingAssetLots_DoesNotDuplicate()
     {
         string dir = CreateTempDir();

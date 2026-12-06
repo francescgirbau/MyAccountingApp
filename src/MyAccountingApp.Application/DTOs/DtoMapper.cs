@@ -60,5 +60,6 @@ public static class DtoMapper
             result.ValidationWarnings,
             result.FilesProcessed,
             result.SkippedAssetTransactions,
-            result.Balances);
+            result.Balances,
+            result.Files.Select(f => new ImportFileDto(f.Source, f.New, f.Existing)).ToList());
 }

@@ -16,6 +16,25 @@
         <ImportBalanceSummary Items="@Result.Balances" Preview="@Preview" />
     }
 
+    @if (Result.Files is { Count: > 0 })
+    {
+        <MudSimpleTable Class="mb-4" Outlined="true" Dense="true">
+            <thead>
+                <tr><th>File</th><th>@(Preview ? "New" : "Added")</th><th>Already existing (not added)</th></tr>
+            </thead>
+            <tbody>
+                @foreach (ImportFileDto file in Result.Files)
+                {
+                    <tr>
+                        <td>@file.Source</td>
+                        <td>@file.New</td>
+                        <td>@file.Existing</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
     @if (Result.SkippedAssetTransactions > 0)
     {
         <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true">

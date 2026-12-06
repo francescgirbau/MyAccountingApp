@@ -9,4 +9,5 @@ public record ImportResultDto(
     List<ValidationError> ValidationWarnings,
     int FilesProcessed,
     int SkippedAssetTransactions,
-    List<BalanceImportDto>? Balances = null);
+    List<BalanceImportDto>? Balances = null,
+    List<ImportFileDto>? Files = null);

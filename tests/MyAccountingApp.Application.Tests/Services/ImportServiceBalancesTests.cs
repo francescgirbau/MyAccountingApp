@@ -14,8 +14,7 @@ namespace MyAccountingApp.Application.Tests.Services;
 
 /// <summary>
 /// The normal import also stores the balance checkpoints of the files that carry a balance column,
-/// and its preview says how many it would store. Cash transactions are still appended on every import:
-/// that is how it works today, and these tests only look at the checkpoints.
+/// and its preview says how many it would store. These tests only look at the checkpoints.
 /// </summary>
 public sealed class ImportServiceBalancesTests : IDisposable
 {

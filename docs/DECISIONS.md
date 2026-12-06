@@ -5,6 +5,7 @@ Només el PO hi afegeix o en canvia entrades (via ticket). La més nova primer.
 
 | Data | Decisió | Motiu |
 |---|---|---|
+| 2026-12-06 | Importar efectiu és idempotent: l'empremta d'una fila és (dia, import en valor absolut, moneda, descripció sense majúscules ni espais repetits), sense categoria; es compara amb les files del mateix compte (o del mateix `Source` si el fitxer no té compte) com a multiconjunt: per cada empremta, amb N files al fitxer i M ja desades, s'afegeixen max(0, N − M). La previsualització diu per fitxer quantes són noves i quantes ja existeixen; no hi ha cap opció per forçar-ho. | Reimportar no ha de duplicar; compres idèntiques legítimes no s'han de perdre. |
 | 2026-12-06 | `TRANSFER` = surt del compte; `DEPOSIT` = entra al compte. El sentit el decideix el signe de l'import al fitxer original, mai les paraules de la descripció. | L'import es desa sense signe; les transferències rebudes es comptaven com a sortides. |
 | 2026-12-06 | Primer es millora l'app amb les dades actuals; la recàrrega de zero a `data-v2/` amb contrast contra `data/` es fa al final (REF-1, aparcat). | Resultats visibles abans i una sola recàrrega amb l'app madura. |
 | 2026-12-06 | Comptes actuals: ABN AMRO, Revolut individual, MyInvestor (compte i fons), SelfBank (compte i Sigma), Cobas, IBKR, Degiro, Trade Republic, Ledger (BTC), Yoroi (ADA), Coinbase, pis (50%), hipoteca (50%), préstec del pare. Caixa d'Enginyers es va tancar el 2023. | Llista confirmada per Francesc. |
