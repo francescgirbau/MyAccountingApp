@@ -3,7 +3,8 @@ namespace MyAccountingApp.Contracts;
 /// <summary>
 /// What an account is worth on a day, in the currency of the account and in EUR. The sign is not applied to the value:
 /// a mortgage of 200000 has a value of 200000 and a sign of -1. For a crypto account the currency is the coin
-/// (<c>BTC</c>, <c>ADA</c>) and the value is the quantity of coins.
+/// (<c>BTC</c>, <c>ADA</c>) and the value is the quantity of coins. For a Funds or Brokerage account the value is the sum of its
+/// positions, which are in several currencies, so it is already in EUR: <c>Currency</c> is <c>EUR</c> whatever the currency of the account.
 /// </summary>
 /// <param name="AccountId">The account.</param>
 /// <param name="Date">The day the value is read at.</param>
@@ -12,11 +13,13 @@ namespace MyAccountingApp.Contracts;
 /// <param name="AsOf">The day of the data that backs the value, or null when there is none.</param>
 /// <param name="OwnShare"><c>Value</c> times the ownership percent over 100, or null without a value.</param>
 /// <param name="Sign">+1 for assets, -1 for a liability.</param>
-/// <param name="Source"><c>checkpoint</c> (a balance or a value typed in), <c>loan</c> (the outstanding capital of a linked loan) or <c>none</c>.</param>
+/// <param name="Source"><c>checkpoint</c> (a balance or a value typed in), <c>loan</c> (the outstanding capital of a linked loan), <c>positions</c> (Funds and Brokerage: the open positions valued at the market, or at cost without a price; only today) or <c>none</c>.</param>
 /// <param name="ValueEur"><c>Value</c> in EUR at the rate of the day of the valuation (<c>Date</c>, not <c>AsOf</c>: the quantity or balance holds from its last entry, the price is that of the day; the exact rate or the one up to 5 days before),
 /// or null without a value or without a rate (see <c>EurReason</c>). Never a made-up 0.</param>
 /// <param name="OwnShareEur"><c>OwnShare</c> in EUR at that same rate, or null under the same conditions as <c>ValueEur</c>.</param>
 /// <param name="EurReason"><c>NoFxRate</c> when there is a value but no rate to convert it; null otherwise.</param>
+/// <param name="Positions">For a Funds or Brokerage account (<c>Source</c> = <c>positions</c>): the open positions behind the value; null for any other account.</param>
+/// <param name="OpenOptionCount">For a Funds or Brokerage account: how many option contracts of the account are still open. They have no market price and are not in the value.</param>
 public sealed record AccountValuationDto(
     Guid AccountId,
     DateTime Date,
@@ -28,7 +31,40 @@ public sealed record AccountValuationDto(
     string Source,
     decimal? ValueEur = null,
     decimal? OwnShareEur = null,
-    string? EurReason = null);
+    string? EurReason = null,
+    IReadOnlyList<AccountPositionDto>? Positions = null,
+    int OpenOptionCount = 0);
+
+/// <summary>
+/// An open position of a Funds or Brokerage account, valued in EUR.
+/// </summary>
+/// <param name="Symbol">The symbol of the instrument.</param>
+/// <param name="Quantity">The open quantity (FIFO of the lots of the account).</param>
+/// <param name="Currency">The currency the instrument is traded in.</param>
+/// <param name="ValueEur">The market value in EUR, or the cost in EUR when <c>AtCost</c> is true; null when it cannot be converted (no price and no rate for the cost): then it does not add up.</param>
+/// <param name="AtCost">True when the instrument has no market price and is valued at its cost.</param>
+public sealed record AccountPositionDto(
+    string Symbol,
+    decimal Quantity,
+    string Currency,
+    decimal? ValueEur,
+    bool AtCost);
+
+/// <summary>
+/// The open positions that belong to no Funds or Brokerage account that is counted: the lots whose source no rule assigns,
+/// or assigns to another kind of account or to an account that is not counted. They are valued as the accounts are, so nothing is lost.
+/// </summary>
+/// <param name="Date">The day the value is read at.</param>
+/// <param name="ValueEur">The market value of the positions plus the cost of those with no price, in EUR.</param>
+/// <param name="AsOf">The day of the latest price behind the value, or null when there is none.</param>
+/// <param name="Positions">The open positions.</param>
+/// <param name="OpenOptionCount">How many option contracts of those sources are still open: they are not in the value.</param>
+public sealed record UnassignedInvestmentsDto(
+    DateTime Date,
+    decimal ValueEur,
+    DateTime? AsOf,
+    IReadOnlyList<AccountPositionDto> Positions,
+    int OpenOptionCount);
 
 /// <summary>
 /// A value typed in by hand for a property, a liability or a crypto account: the document figure as it reads, in the account currency.

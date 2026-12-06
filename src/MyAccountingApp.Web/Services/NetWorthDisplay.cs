@@ -99,6 +99,45 @@ public static class NetWorthDisplay
         return notes;
     }
 
+    /// <summary>Tells whether a line has positions to show in a detail.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>True for a Funds or Brokerage account and for the investments without an account.</returns>
+    public static bool HasDetail(NetWorthLineDto line) => line.Positions is not null;
+
+    /// <summary>Gives a key that tells a line from the others, the one without an account too.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The id of the account, or a fixed key for the line without an account.</returns>
+    public static string LineKey(NetWorthLineDto line) => line.AccountId?.ToString() ?? "unassigned";
+
+    /// <summary>Writes the quantity of a position: fractional for funds.</summary>
+    /// <param name="quantity">The quantity.</param>
+    /// <returns>The quantity with up to four decimals.</returns>
+    public static string PositionQuantity(decimal quantity) => quantity.ToString("#,##0.####", CultureInfo.CurrentCulture);
+
+    /// <summary>Writes the value of a position in EUR, or why it has none.</summary>
+    /// <param name="position">The position.</param>
+    /// <returns>The value, or a text that says it does not add up.</returns>
+    public static string PositionValue(AccountPositionDto position) =>
+        position.ValueEur is decimal eur ? Eur(eur) : "No price, no exchange rate";
+
+    /// <summary>Says that options are open and not counted.</summary>
+    /// <param name="openOptionCount">How many option contracts are open.</param>
+    /// <returns>The note, or null when there are none.</returns>
+    public static string? OptionsNote(int openOptionCount) => openOptionCount switch
+    {
+        0 => null,
+        1 => "1 open option contract is not counted: options have no market price.",
+        _ => $"{openOptionCount} open option contracts are not counted: options have no market price.",
+    };
+
+    /// <summary>Warns about the investments that belong to no counted account.</summary>
+    /// <param name="netWorth">The net worth.</param>
+    /// <returns>The warning, or null when every position is in an account.</returns>
+    public static string? UnassignedWarning(NetWorthDto netWorth) =>
+        netWorth.Classes.SelectMany(c => c.Lines).Any(l => l.AccountId is null && l.Kind == "Investments")
+            ? "Some investments are not in any open Funds or Brokerage account (no source rule assigns them, or their account is closed). They count in the investments, but assign them to an account."
+            : null;
+
     /// <summary>Writes the warning at the top of the page.</summary>
     /// <param name="netWorth">The net worth.</param>
     /// <returns>The warning, or null when there is nothing to warn about.</returns>

@@ -25,14 +25,17 @@ public class PortfolioOverviewQuery : IPortfolioOverviewQuery
         this._conversionRepo = conversionRepo;
     }
 
-    public async Task<PortfolioOverviewDto> GetOverviewAsync(DateOnly asOf, CancellationToken cancellationToken = default)
+    public Task<PortfolioOverviewDto> GetOverviewAsync(DateOnly asOf, CancellationToken cancellationToken = default) =>
+        this.GetOverviewAsync(asOf, _ => true, cancellationToken);
+
+    public async Task<PortfolioOverviewDto> GetOverviewAsync(DateOnly asOf, Func<AssetTransaction, bool> lotFilter, CancellationToken cancellationToken)
     {
         List<WorkingRow> working = new();
         DateTimeOffset? latestAsOfUtc = null;
         bool isMarketClosed = false;
         int unpricedCount = 0;
 
-        List<IGrouping<string, AssetTransaction>> stockGroups = this._portfolioRepo.GetAllTransactions().GroupBy(t => t.Symbol).ToList();
+        List<IGrouping<string, AssetTransaction>> stockGroups = this._portfolioRepo.GetAllTransactions().Where(lotFilter).GroupBy(t => t.Symbol).ToList();
 
         foreach (IGrouping<string, AssetTransaction> stockGroup in stockGroups)
         {

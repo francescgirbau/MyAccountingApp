@@ -19,12 +19,15 @@
                     <th class="text-right">Value</th>
                     <th class="text-right">Your share (EUR)</th>
                     <th>Data of</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
                 @foreach (NetWorthLineDto line in Section.Lines)
                 {
-                    <tr>
+                    bool hasDetail = NetWorthDisplay.HasDetail(line);
+                    bool isOpen = _expanded.Contains(NetWorthDisplay.LineKey(line));
+                    <tr style="@(hasDetail ? "cursor: pointer" : null)" @onclick="@(() => Toggle(line))">
                         <td>
                             @line.Name
                             @if (line.OwnershipPercent < 100m)
@@ -50,7 +53,23 @@
                                 <span class="mud-text-secondary">—</span>
                             }
                         </td>
+                        <td class="text-right">
+                            @if (hasDetail)
+                            {
+                                <MudIconButton Icon="@(isOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
+                                               Size="Size.Small"
+                                               aria-label="@(isOpen ? "Hide the positions" : "Show the positions")" />
+                            }
+                        </td>
                     </tr>
+                    @if (hasDetail && isOpen)
+                    {
+                        <tr>
+                            <td colspan="5">
+                                <NetWorthPositions Line="@line" />
+                            </td>
+                        </tr>
+                    }
                 }
             </tbody>
         </MudSimpleTable>
@@ -68,4 +87,20 @@
 @code {
     [Parameter] public NetWorthClassDto Section { get; set; } = default!;
     [Parameter] public NetWorthInvestmentsDto? Investments { get; set; }
+
+    private readonly HashSet<string> _expanded = new();
+
+    private void Toggle(NetWorthLineDto line)
+    {
+        if (!NetWorthDisplay.HasDetail(line))
+        {
+            return;
+        }
+
+        string key = NetWorthDisplay.LineKey(line);
+        if (!_expanded.Remove(key))
+        {
+            _expanded.Add(key);
+        }
+    }
 }

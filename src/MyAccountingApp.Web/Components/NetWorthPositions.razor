@@ -1,0 +1,36 @@
+<MudSimpleTable Dense="true" Outlined="true" Class="my-2">
+    <thead>
+        <tr>
+            <th>Symbol</th>
+            <th class="text-right">Quantity</th>
+            <th class="text-right">Value (EUR)</th>
+            <th>Valued</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (AccountPositionDto position in Line.Positions ?? Array.Empty<AccountPositionDto>())
+        {
+            <tr>
+                <td>@position.Symbol</td>
+                <td class="text-right">@NetWorthDisplay.PositionQuantity(position.Quantity)</td>
+                <td class="text-right @(position.ValueEur is null ? "mud-text-secondary" : null)">@NetWorthDisplay.PositionValue(position)</td>
+                <td>@(position.AtCost ? "At cost (no price)" : "At market price")</td>
+            </tr>
+        }
+        @if (Line.Positions is null || Line.Positions.Count == 0)
+        {
+            <tr>
+                <td colspan="4" class="mud-text-secondary">No open positions.</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@if (NetWorthDisplay.OptionsNote(Line.OpenOptionCount) is string optionsNote)
+{
+    <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mb-2">@optionsNote</MudText>
+}
+
+@code {
+    [Parameter] public NetWorthLineDto Line { get; set; } = default!;
+}

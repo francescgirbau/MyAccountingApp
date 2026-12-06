@@ -91,4 +91,44 @@ public sealed class NetWorthDisplayTests : IDisposable
         Assert.Equal("2 accounts have data older than 45 days.", NetWorthDisplay.Warning(Result(0, 2)));
         Assert.Equal("2 accounts do not add up (no value or no exchange rate); 1 account has data older than 45 days.", NetWorthDisplay.Warning(Result(2, 1)));
     }
+
+    [Fact]
+    public void Detail_IsOnlyForLinesWithPositions_AndKeysTheLineWithoutAnAccount()
+    {
+        NetWorthLineDto account = new(Guid.NewGuid(), "Broker", "Brokerage", "EUR", 100m, 10m, 10m, null, null, false, null, new List<AccountPositionDto>());
+        NetWorthLineDto left = new(null, "Investments without an account", "Investments", "EUR", 100m, 10m, 10m, null, null, false, null, new List<AccountPositionDto>());
+
+        Assert.True(NetWorthDisplay.HasDetail(account));
+        Assert.False(NetWorthDisplay.HasDetail(Line()));
+        Assert.Equal(account.AccountId.ToString(), NetWorthDisplay.LineKey(account));
+        Assert.Equal("unassigned", NetWorthDisplay.LineKey(left));
+    }
+
+    [Fact]
+    public void Position_ShowsTheQuantityWithFractionsAndTheValueOrWhyThereIsNone()
+    {
+        Assert.Equal("2.5", NetWorthDisplay.PositionQuantity(2.5m));
+        Assert.Equal("1,234", NetWorthDisplay.PositionQuantity(1234m));
+        Assert.Equal("0.1235", NetWorthDisplay.PositionQuantity(0.12345m));
+        Assert.Equal("250.00 €", NetWorthDisplay.PositionValue(new AccountPositionDto("A", 1m, "EUR", 250m, false)));
+        Assert.Equal("No price, no exchange rate", NetWorthDisplay.PositionValue(new AccountPositionDto("A", 1m, "CHF", null, true)));
+    }
+
+    [Fact]
+    public void OptionsNote_SaysHowManyAreOpen_OrNothing()
+    {
+        Assert.Null(NetWorthDisplay.OptionsNote(0));
+        Assert.Equal("1 open option contract is not counted: options have no market price.", NetWorthDisplay.OptionsNote(1));
+        Assert.Equal("3 open option contracts are not counted: options have no market price.", NetWorthDisplay.OptionsNote(3));
+    }
+
+    [Fact]
+    public void UnassignedWarning_AppearsOnlyWhenTheLineWithoutAnAccountIsThere()
+    {
+        NetWorthLineDto left = new(null, "Investments without an account", "Investments", "EUR", 100m, 10m, 10m, null, null, false, null, new List<AccountPositionDto>());
+        NetWorthDto with = new(new DateTime(2026, 12, 6), 0m, 0m, 0m, new List<NetWorthClassDto> { new("Investments", 1, 10m, null, new List<NetWorthLineDto> { left }) }, null, 0, 0, 45);
+
+        Assert.Null(NetWorthDisplay.UnassignedWarning(Result(0, 0)));
+        Assert.Contains("not in any open Funds or Brokerage account", NetWorthDisplay.UnassignedWarning(with));
+    }
 }
