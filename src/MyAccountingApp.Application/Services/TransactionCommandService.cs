@@ -18,47 +18,46 @@ public sealed class TransactionCommandService : ITransactionCommandService
     public BatchPatchResult PatchMany(IReadOnlyList<Guid> ids, TransactionPatch patch)
     {
         List<Guid> distinctIds = ids.Distinct().ToList();
-        List<Transaction> all = this._repository.GetAll().ToList();
         List<BatchPatchFailure> failures = new();
         int updated = 0;
 
-        foreach (Guid id in distinctIds)
+        this._repository.Modify(all =>
         {
-            Transaction? target = all.FirstOrDefault(t => t.Id == id);
-            if (target is null)
+            foreach (Guid id in distinctIds)
             {
-                failures.Add(new BatchPatchFailure(id, "Transaction not found."));
-                continue;
-            }
-
-            try
-            {
-                if (patch.Category is not null)
+                Transaction? target = all.FirstOrDefault(t => t.Id == id);
+                if (target is null)
                 {
-                    if (!Enum.TryParse<TransactionCategory>(patch.Category, ignoreCase: true, out TransactionCategory category)
-                        || !Enum.IsDefined(category))
-                    {
-                        throw new ArgumentException($"Invalid category '{patch.Category}'.");
-                    }
+                    failures.Add(new BatchPatchFailure(id, "Transaction not found."));
+                    continue;
+                }
 
-                    TransactionCategory before = target.Category;
-                    target.UpdateCategory(category);
-                    if (before != target.Category)
+                try
+                {
+                    if (patch.Category is not null)
                     {
-                        updated++;
+                        if (!Enum.TryParse<TransactionCategory>(patch.Category, ignoreCase: true, out TransactionCategory category)
+                            || !Enum.IsDefined(category))
+                        {
+                            throw new ArgumentException($"Invalid category '{patch.Category}'.");
+                        }
+
+                        TransactionCategory before = target.Category;
+                        target.UpdateCategory(category);
+                        if (before != target.Category)
+                        {
+                            updated++;
+                        }
                     }
                 }
+                catch (ArgumentException ex)
+                {
+                    failures.Add(new BatchPatchFailure(id, ex.Message));
+                }
             }
-            catch (ArgumentException ex)
-            {
-                failures.Add(new BatchPatchFailure(id, ex.Message));
-            }
-        }
 
-        if (updated > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return updated > 0;
+        });
 
         return new BatchPatchResult(distinctIds.Count, updated, failures);
     }
@@ -66,27 +65,26 @@ public sealed class TransactionCommandService : ITransactionCommandService
     public BatchDeleteResult DeleteMany(IReadOnlyList<Guid> ids)
     {
         List<Guid> distinctIds = ids.Distinct().ToList();
-        List<Transaction> all = this._repository.GetAll().ToList();
         List<BatchPatchFailure> failures = new();
         int deleted = 0;
 
-        foreach (Guid id in distinctIds)
+        this._repository.Modify(all =>
         {
-            Transaction? target = all.FirstOrDefault(t => t.Id == id);
-            if (target is null)
+            foreach (Guid id in distinctIds)
             {
-                failures.Add(new BatchPatchFailure(id, "Transaction not found."));
-                continue;
+                Transaction? target = all.FirstOrDefault(t => t.Id == id);
+                if (target is null)
+                {
+                    failures.Add(new BatchPatchFailure(id, "Transaction not found."));
+                    continue;
+                }
+
+                all.Remove(target);
+                deleted++;
             }
 
-            all.Remove(target);
-            deleted++;
-        }
-
-        if (deleted > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return deleted > 0;
+        });
 
         return new BatchDeleteResult(distinctIds.Count, deleted, failures);
     }

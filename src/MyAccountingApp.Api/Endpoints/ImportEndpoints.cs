@@ -170,9 +170,11 @@ public static class ImportEndpoints
             return Results.Ok(new RawCsvResultDto(parsed.Count, 0, errors));
         }
 
-        List<Transaction> existing = transactionRepo.GetAll().ToList();
-        existing.AddRange(parsed);
-        transactionRepo.Initialize(existing);
+        transactionRepo.Modify(existing =>
+        {
+            existing.AddRange(parsed);
+            return true;
+        });
 
         logger.LogInformation("Raw CSV import: {Imported} imported", parsed.Count);
 

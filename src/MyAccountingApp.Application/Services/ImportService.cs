@@ -146,61 +146,80 @@ public class ImportService : IImportService
 
         // Every target is read before the first write, so an unreadable file stops the import as a whole.
         // The portfolio was already read above, and transactions are read right before being written.
-        List<Domain.Entities.OptionTransaction> storedOptions = !dryRun && pendingOptions.Count > 0
-            ? this._optionRepo.GetAll().ToList()
-            : new List<Domain.Entities.OptionTransaction>();
+        if (!dryRun && pendingOptions.Count > 0)
+        {
+            _ = this._optionRepo.GetAll();
+        }
 
         // Dry run stops here: the pending batches above describe what an import would do,
         // and the duplicate/skip counters are already computed, so nothing else is needed.
+        // Each file is merged in one operation, over what it holds at that moment: rows written by
+        // other requests while the files were being parsed are kept.
         if (!dryRun && pendingTransactions.Count > 0)
         {
-            List<Domain.Entities.Transaction> merged = this._transactionRepo.GetAll().ToList();
-            HashSet<(string ExternalKey, FxLeg? Leg, string Currency, decimal Amount, DateTime Date)> seenFxLegs = new(
-                merged.Where(IsFxLeg).Select(ToFxLegKey));
-
-            foreach (Domain.Entities.Transaction tx in pendingTransactions)
+            this._transactionRepo.Modify(merged =>
             {
-                if (IsFxLeg(tx) && !seenFxLegs.Add(ToFxLegKey(tx)))
+                HashSet<(string ExternalKey, FxLeg? Leg, string Currency, decimal Amount, DateTime Date)> seenFxLegs = new(
+                    merged.Where(IsFxLeg).Select(ToFxLegKey));
+
+                foreach (Domain.Entities.Transaction tx in pendingTransactions)
                 {
-                    continue;
+                    if (IsFxLeg(tx) && !seenFxLegs.Add(ToFxLegKey(tx)))
+                    {
+                        continue;
+                    }
+
+                    merged.Add(tx);
                 }
 
-                merged.Add(tx);
-            }
-
-            this._transactionRepo.Initialize(merged);
+                return true;
+            });
         }
 
         if (!dryRun && pendingAssets.Count > 0)
         {
-            List<Domain.Entities.AssetTransaction> mergedAssets = this._portfolioRepo.GetAllTransactions().ToList();
-            Dictionary<Guid, int> assetIndexById = new Dictionary<Guid, int>(mergedAssets.Count);
-            for (int i = 0; i < mergedAssets.Count; i++)
+            this._portfolioRepo.Modify(mergedAssets =>
             {
-                assetIndexById[mergedAssets[i].Transaction.Id] = i;
-            }
-
-            foreach (Domain.Entities.AssetTransaction tx in pendingAssets)
-            {
-                Guid id = tx.Transaction.Id;
-                if (assetIndexById.TryGetValue(id, out int index))
+                // The same lot may have been stored since the fingerprints were read.
+                HashSet<AssetTransactionFingerprint> storedFingerprints = new(mergedAssets.Select(t => t.GetFingerprint()));
+                Dictionary<Guid, int> assetIndexById = new Dictionary<Guid, int>(mergedAssets.Count);
+                for (int i = 0; i < mergedAssets.Count; i++)
                 {
-                    mergedAssets[index] = tx;
+                    assetIndexById[mergedAssets[i].Transaction.Id] = i;
                 }
-                else
-                {
-                    assetIndexById[id] = mergedAssets.Count;
-                    mergedAssets.Add(tx);
-                }
-            }
 
-            this._portfolioRepo.Initialize(mergedAssets);
+                foreach (Domain.Entities.AssetTransaction tx in pendingAssets)
+                {
+                    if (storedFingerprints.Contains(tx.GetFingerprint()))
+                    {
+                        skippedAssets.Add(tx);
+                        result.AssetTransactions.Remove(tx);
+                        continue;
+                    }
+
+                    Guid id = tx.Transaction.Id;
+                    if (assetIndexById.TryGetValue(id, out int index))
+                    {
+                        mergedAssets[index] = tx;
+                    }
+                    else
+                    {
+                        assetIndexById[id] = mergedAssets.Count;
+                        mergedAssets.Add(tx);
+                    }
+                }
+
+                return true;
+            });
         }
 
         if (!dryRun && pendingOptions.Count > 0)
         {
-            storedOptions.AddRange(pendingOptions);
-            this._optionRepo.Initialize(storedOptions);
+            this._optionRepo.Modify(storedOptions =>
+            {
+                storedOptions.AddRange(pendingOptions);
+                return true;
+            });
         }
 
         result.SkippedAssetTransactions = skippedAssets.Count;

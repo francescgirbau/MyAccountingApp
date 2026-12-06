@@ -142,28 +142,42 @@ public static class TransactionsEndpoints
 
         app.MapPut($"{prefix}/transactions/{{id:guid}}", (Guid id, CreateTransactionRequest request, ITransactionRepository repo, ITransactionValidator validator) =>
         {
-            Transaction? existing = repo.GetAll().FirstOrDefault(t => t.Id == id);
-            if (existing is null)
+            IResult response = Results.NotFound(new { id, message = "Transaction not found" });
+
+            // Looking the row up and replacing it are one operation: a row deleted meanwhile stays deleted.
+            repo.Modify(rows =>
             {
-                return Results.NotFound(new { id, message = "Transaction not found" });
-            }
+                int index = rows.FindIndex(t => t.Id == id);
+                if (index < 0)
+                {
+                    return false;
+                }
 
-            if (!Enum.TryParse<TransactionCategory>(request.Category, ignoreCase: true, out TransactionCategory category))
-            {
-                return Results.BadRequest(new { message = $"Invalid category: {request.Category}" });
-            }
+                Transaction existing = rows[index];
 
-            Money money = new(request.Amount, request.Currency);
-            Transaction transaction = existing.CopyEdited(request.Date, request.Description, money, category);
+                if (!Enum.TryParse<TransactionCategory>(request.Category, ignoreCase: true, out TransactionCategory category))
+                {
+                    response = Results.BadRequest(new { message = $"Invalid category: {request.Category}" });
+                    return false;
+                }
 
-            ValidationResult validation = validator.Validate(transaction);
-            if (!validation.IsValid)
-            {
-                return Results.BadRequest(validation.Errors);
-            }
+                Money money = new(request.Amount, request.Currency);
+                Transaction transaction = existing.CopyEdited(request.Date, request.Description, money, category);
 
-            repo.AddOrUpdate(transaction);
-            return Results.Ok(transaction.ToDto());
+                ValidationResult validation = validator.Validate(transaction);
+                if (!validation.IsValid)
+                {
+                    response = Results.BadRequest(validation.Errors);
+                    return false;
+                }
+
+                rows.RemoveAt(index);
+                rows.Add(transaction);
+                response = Results.Ok(transaction.ToDto());
+                return true;
+            });
+
+            return response;
         });
 
         app.MapDelete($"{prefix}/transactions/{{id:guid}}", (Guid id, ITransactionRepository repo) =>
@@ -238,34 +252,49 @@ public static class TransactionsEndpoints
 
         app.MapPut($"{prefix}/asset-transactions/{{id:guid}}", (Guid id, CreateAssetTransactionRequest request, IPortfolioRepository repo, ITransactionValidator validator) =>
         {
-            AssetTransaction? existing = repo.GetAllTransactions().FirstOrDefault(t => t.Transaction.Id == id);
-            if (existing is null)
+            IResult response = Results.NotFound(new { id, message = "Asset transaction not found" });
+
+            // Looking the row up and replacing it are one operation: a row deleted meanwhile stays deleted.
+            repo.Modify(rows =>
             {
-                return Results.NotFound(new { id, message = "Asset transaction not found" });
-            }
+                int index = rows.FindIndex(t => t.Transaction.Id == id);
+                if (index < 0)
+                {
+                    return false;
+                }
 
-            if (!Enum.TryParse<TransactionCategory>(request.Category, ignoreCase: true, out TransactionCategory category))
-            {
-                return Results.BadRequest(new { message = $"Invalid category: {request.Category}" });
-            }
+                AssetTransaction existing = rows[index];
 
-            if (!Enum.TryParse<AssetTransactionType>(request.Type, ignoreCase: true, out AssetTransactionType type))
-            {
-                return Results.BadRequest(new { message = $"Invalid type: {request.Type}" });
-            }
+                if (!Enum.TryParse<TransactionCategory>(request.Category, ignoreCase: true, out TransactionCategory category))
+                {
+                    response = Results.BadRequest(new { message = $"Invalid category: {request.Category}" });
+                    return false;
+                }
 
-            Money money = new(request.Amount, request.Currency);
-            Transaction transaction = existing.Transaction.CopyEdited(request.Date, request.Description, money, category);
+                if (!Enum.TryParse<AssetTransactionType>(request.Type, ignoreCase: true, out AssetTransactionType type))
+                {
+                    response = Results.BadRequest(new { message = $"Invalid type: {request.Type}" });
+                    return false;
+                }
 
-            ValidationResult validation = validator.Validate(transaction);
-            if (!validation.IsValid)
-            {
-                return Results.BadRequest(validation.Errors);
-            }
+                Money money = new(request.Amount, request.Currency);
+                Transaction transaction = existing.Transaction.CopyEdited(request.Date, request.Description, money, category);
 
-            AssetTransaction assetTx = existing.CopyEdited(transaction, request.Symbol, request.Quantity, type);
-            repo.AddOrUpdate(assetTx);
-            return Results.Ok(assetTx.ToDto());
+                ValidationResult validation = validator.Validate(transaction);
+                if (!validation.IsValid)
+                {
+                    response = Results.BadRequest(validation.Errors);
+                    return false;
+                }
+
+                AssetTransaction assetTx = existing.CopyEdited(transaction, request.Symbol, request.Quantity, type);
+                rows.RemoveAt(index);
+                rows.Add(assetTx);
+                response = Results.Ok(assetTx.ToDto());
+                return true;
+            });
+
+            return response;
         });
 
         app.MapPatch($"{prefix}/asset-transactions/batch", (BatchAssetTransactionPatchRequest request, IAssetTransactionCommandService service) =>

@@ -7,6 +7,10 @@ using MyAccountingApp.Domain.Interfaces;
 
 namespace MyAccountingApp.Core.Persistence;
 
+/// <summary>
+/// File-backed transaction storage. It is not synchronized: <see cref="CompositeTransactionRepository"/>
+/// is the single point of exclusion of the file.
+/// </summary>
 public class JsonTransactionRepository : ITransactionRepository
 {
     private readonly string _filePath;
@@ -90,6 +94,16 @@ public class JsonTransactionRepository : ITransactionRepository
         // Replacing everything still requires reading first: an unreadable file is never overwritten.
         _ = this.GetAll();
         this.WriteAll(transactions);
+    }
+
+    /// <inheritdoc/>
+    public void Modify(Func<List<Transaction>, bool> change)
+    {
+        List<Transaction> transactions = this.GetAll().ToList();
+        if (change(transactions))
+        {
+            this.WriteAll(transactions);
+        }
     }
 
     private void WriteAll(IEnumerable<Transaction> transactions)

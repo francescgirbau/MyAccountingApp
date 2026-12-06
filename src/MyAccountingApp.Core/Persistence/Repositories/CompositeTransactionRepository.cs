@@ -7,12 +7,15 @@ namespace MyAccountingApp.Core.Persistence;
 
 /// <summary>
 /// Repository that combines in-memory and JSON-backed transaction storage.
+/// It is the single point of exclusion of the file: every operation is synchronized and reads
+/// return snapshots. Writes reach the file first, so a failed write leaves memory untouched.
 /// </summary>
 public class CompositeTransactionRepository : ITransactionRepository
 {
     private readonly InMemoryTransactionRepository _memoryRepo;
     private readonly JsonTransactionRepository _jsonRepo;
     private readonly FileBackedMemory _memory;
+    private readonly object _sync = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CompositeTransactionRepository"/> class.
@@ -34,7 +37,10 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <remarks>Requires the vault to be unlocked when encryption is enabled.</remarks>
     public void Reload()
     {
-        this._memory.Load();
+        lock (this._sync)
+        {
+            this._memory.Load();
+        }
     }
 
     /// <summary>
@@ -42,8 +48,11 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// </summary>
     public void Clear()
     {
-        this._memory.Forget();
-        this._memoryRepo.Initialize(Enumerable.Empty<Transaction>());
+        lock (this._sync)
+        {
+            this._memory.Forget();
+            this._memoryRepo.Initialize(Enumerable.Empty<Transaction>());
+        }
     }
 
     /// <summary>
@@ -52,9 +61,12 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <param name="transaction">The transaction to add.</param>
     public void AddOrUpdate(Transaction transaction)
     {
-        this._memory.EnsureLoaded();
-        this._jsonRepo.AddOrUpdate(transaction);
-        this._memoryRepo.AddOrUpdate(transaction);
+        lock (this._sync)
+        {
+            this._memory.EnsureLoaded();
+            this._jsonRepo.AddOrUpdate(transaction);
+            this._memoryRepo.AddOrUpdate(transaction);
+        }
     }
 
     /// <summary>
@@ -64,19 +76,37 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// <returns>True if the transaction was found and removed; otherwise, false.</returns>
     public bool Delete(Transaction transaction)
     {
-        this._memory.EnsureLoaded();
-        this._jsonRepo.Delete(transaction);
-        return this._memoryRepo.Delete(transaction);
+        lock (this._sync)
+        {
+            this._memory.EnsureLoaded();
+            this._jsonRepo.Delete(transaction);
+            return this._memoryRepo.Delete(transaction);
+        }
     }
 
     /// <summary>
     /// Gets all transactions from the in-memory repository.
     /// </summary>
-    /// <returns>An enumerable of all transactions.</returns>
+    /// <returns>A snapshot of all transactions.</returns>
     public IEnumerable<Transaction> GetAll()
     {
-        this._memory.EnsureLoaded();
-        return this._memoryRepo.GetAll();
+        lock (this._sync)
+        {
+            this._memory.EnsureLoaded();
+            return this._memoryRepo.GetAll().ToList();
+        }
+    }
+
+    /// <inheritdoc/>
+    public int DeleteByYear(int year)
+    {
+        lock (this._sync)
+        {
+            this._memory.EnsureLoaded();
+            int jsonRemoved = this._jsonRepo.DeleteByYear(year);
+            int memoryRemoved = this._memoryRepo.DeleteByYear(year);
+            return Math.Max(jsonRemoved, memoryRemoved);
+        }
     }
 
     /// <summary>
@@ -86,20 +116,43 @@ public class CompositeTransactionRepository : ITransactionRepository
     /// transactions. Ensure that the provided collection contains all necessary transactions before calling this
     /// method.</remarks>
     /// <param name="transactions">A collection of <see cref="Transaction"/> objects to be used for initialization. Cannot be null.</param>
-    public int DeleteByYear(int year)
-    {
-        this._memory.EnsureLoaded();
-        int jsonRemoved = this._jsonRepo.DeleteByYear(year);
-        int memoryRemoved = this._memoryRepo.DeleteByYear(year);
-        return Math.Max(jsonRemoved, memoryRemoved);
-    }
-
     public void Initialize(IEnumerable<Transaction> transactions)
     {
-        // The file goes first, so a refused write leaves memory untouched.
-        this._memory.EnsureLoaded();
-        List<Transaction> snapshot = transactions.ToList();
-        this._jsonRepo.Initialize(snapshot);
-        this._memoryRepo.Initialize(snapshot);
+        lock (this._sync)
+        {
+            // The file goes first, so a refused write leaves memory untouched.
+            this._memory.EnsureLoaded();
+            List<Transaction> snapshot = transactions.ToList();
+            this._jsonRepo.Initialize(snapshot);
+            this._memoryRepo.Initialize(snapshot);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Modify(Func<List<Transaction>, bool> change)
+    {
+        lock (this._sync)
+        {
+            this._memory.EnsureLoaded();
+
+            // The change works on rows read from the file, never on the ones held in memory: a refused
+            // write leaves memory as it was, and nobody sees a row half changed.
+            List<Transaction>? stored = null;
+            this._jsonRepo.Modify(rows =>
+            {
+                if (!change(rows))
+                {
+                    return false;
+                }
+
+                stored = rows;
+                return true;
+            });
+
+            if (stored is not null)
+            {
+                this._memoryRepo.Initialize(stored);
+            }
+        }
     }
 }

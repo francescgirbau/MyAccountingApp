@@ -9,13 +9,14 @@ namespace MyAccountingApp.Core.Persistence;
 
 /// <summary>
 /// File-backed repository for market quotes, storing at most one quote per symbol per day.
+/// It is the single point of exclusion of the file: every operation, reads included, is synchronized.
 /// </summary>
 public class JsonMarketQuoteRepository : IMarketQuoteRepository
 {
     private readonly string _filePath;
     private readonly IVaultService? _vaultService;
     private readonly ILogger? _logger;
-    private readonly object _lock = new();
+    private readonly object _sync = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonMarketQuoteRepository"/> class.
@@ -48,12 +49,11 @@ public class JsonMarketQuoteRepository : IMarketQuoteRepository
 
     /// <summary>
     /// Stores a quote, replacing any existing quote for the same symbol on the same day.
-    /// Serialized so concurrent writes from the throttled price service cannot lose each other.
     /// </summary>
     /// <param name="quote">The quote to store.</param>
     public void Upsert(MarketQuote quote)
     {
-        lock (this._lock)
+        lock (this._sync)
         {
             string normalized = quote.Symbol;
             List<MarketQuote> quotes = this.GetAll().ToList();
@@ -70,26 +70,29 @@ public class JsonMarketQuoteRepository : IMarketQuoteRepository
     /// <returns>All stored quotes.</returns>
     public IReadOnlyList<MarketQuote> GetAll()
     {
-        JsonSerializerOptions options = new()
+        lock (this._sync)
         {
-            PropertyNameCaseInsensitive = true,
-            Converters = { new JsonStringEnumConverter() },
-        };
+            JsonSerializerOptions options = new()
+            {
+                PropertyNameCaseInsensitive = true,
+                Converters = { new JsonStringEnumConverter() },
+            };
 
-        List<MarketQuote> quotes = DataFile.LoadRowsRepairingTruncation<MarketQuote>(
-            this._filePath, this._vaultService, options, this.WriteAll, this._logger);
+            List<MarketQuote> quotes = DataFile.LoadRowsRepairingTruncation<MarketQuote>(
+                this._filePath, this._vaultService, options, this.WriteAll, this._logger);
 
-        List<MarketQuote> deduplicated = quotes
-            .GroupBy(q => new { q.Symbol, q.Date })
-            .Select(g => g.OrderByDescending(q => q.RetrievedAtUtc).First())
-            .ToList();
+            List<MarketQuote> deduplicated = quotes
+                .GroupBy(q => new { q.Symbol, q.Date })
+                .Select(g => g.OrderByDescending(q => q.RetrievedAtUtc).First())
+                .ToList();
 
-        if (deduplicated.Count != quotes.Count)
-        {
-            this.WriteAll(deduplicated);
+            if (deduplicated.Count != quotes.Count)
+            {
+                this.WriteAll(deduplicated);
+            }
+
+            return deduplicated;
         }
-
-        return deduplicated;
     }
 
     private void WriteAll(IEnumerable<MarketQuote> quotes)

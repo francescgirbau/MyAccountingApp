@@ -48,6 +48,16 @@ public class InMemoryTransactionRepository : ITransactionRepository
         return this._transactions.RemoveAll(tx => tx.Date.Year == year);
     }
 
+    /// <inheritdoc/>
+    public void Modify(Func<List<Transaction>, bool> change)
+    {
+        List<Transaction> rows = this.GetAll().ToList();
+        if (change(rows))
+        {
+            this.Initialize(rows);
+        }
+    }
+
     public void Initialize(IEnumerable<Transaction> transactions)
     {
         this._transactions.Clear();

@@ -134,5 +134,14 @@ public class OptionTransactionCommandServiceTests
 
         public bool Delete(Guid id) => true;
         public int DeleteByYear(int year) => this._transactions.RemoveAll(t => t.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<OptionTransaction>, bool> change)
+        {
+            List<OptionTransaction> rows = this.GetAll().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
     }
 }

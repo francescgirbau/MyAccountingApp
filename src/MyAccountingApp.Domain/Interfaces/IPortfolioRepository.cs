@@ -42,5 +42,15 @@ namespace MyAccountingApp.Domain.Interfaces
         /// <param name="year">The year to delete transactions for.</param>
         /// <returns>The number of asset transactions deleted.</returns>
         public int DeleteByYear(int year);
+
+        /// <summary>
+        /// Reads every asset transaction, applies a change and stores the result as one atomic operation:
+        /// no other operation on the repository happens in between.
+        /// </summary>
+        /// <param name="change">
+        /// Edits the current rows in place and returns true to store them. It must not write to the
+        /// repository itself. When it returns false, or the write fails, nothing is stored.
+        /// </param>
+        public void Modify(Func<List<AssetTransaction>, bool> change);
     }
 }

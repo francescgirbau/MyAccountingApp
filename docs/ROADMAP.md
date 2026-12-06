@@ -50,6 +50,7 @@
 | REL-2 | fix(portfolio): la procedència (`Source`) dels lots es conserva en recarregar el portfolio i en restaurar una còpia de seguretat | 🟢 Done |
 | REL-3 | fix(edicio): editar una transacció, un lot o una opció canvia només els camps del formulari (es conserven `Source`, la parella FX i `NeedsReview`, i la categoria de les opcions) | 🟢 Done |
 | REL-4 | fix(persistencia): un fitxer de dades il·legible mai es tracta com a buit (còpia `.corrupte-*` abans de reparar; si no es recupera res, el repositori queda bloquejat i l'API respon 503 amb el nom del fitxer) | 🟢 Done |
+| REL-5 | fix(persistencia): peticions simultànies ja no perden escriptures ni fallen llegint (cada fitxer de dades té un únic punt d’exclusió; canvis en bloc, split, importacions i edicions llegeixen i escriuen en una sola operació; una escriptura fallida no altera la memòria) | 🟢 Done |
 
 ## Llegenda
 

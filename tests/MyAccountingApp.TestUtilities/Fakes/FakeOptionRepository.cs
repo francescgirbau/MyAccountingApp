@@ -26,4 +26,13 @@ public class FakeOptionRepository : IOptionTransactionRepository
         this._transactions.Clear();
         this._transactions.AddRange(transactions);
     }
+
+    public void Modify(Func<List<OptionTransaction>, bool> change)
+    {
+        List<OptionTransaction> rows = this.GetAll().ToList();
+        if (change(rows))
+        {
+            this.Initialize(rows);
+        }
+    }
 }

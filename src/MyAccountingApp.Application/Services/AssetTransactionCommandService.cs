@@ -17,41 +17,40 @@ public sealed class AssetTransactionCommandService : IAssetTransactionCommandSer
     public BatchPatchResult PatchMany(IReadOnlyList<Guid> ids, AssetTransactionPatch patch)
     {
         List<Guid> distinctIds = ids.Distinct().ToList();
-        List<AssetTransaction> all = this._repository.GetAllTransactions().ToList();
         List<BatchPatchFailure> failures = new();
         int updated = 0;
 
-        foreach (Guid id in distinctIds)
+        this._repository.Modify(all =>
         {
-            AssetTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
-            if (target is null)
+            foreach (Guid id in distinctIds)
             {
-                failures.Add(new BatchPatchFailure(id, "Asset transaction not found."));
-                continue;
-            }
-
-            try
-            {
-                if (patch.Symbol is not null)
+                AssetTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
+                if (target is null)
                 {
-                    string before = target.Symbol;
-                    target.UpdateSymbol(patch.Symbol);
-                    if (!string.Equals(before, target.Symbol, StringComparison.Ordinal))
+                    failures.Add(new BatchPatchFailure(id, "Asset transaction not found."));
+                    continue;
+                }
+
+                try
+                {
+                    if (patch.Symbol is not null)
                     {
-                        updated++;
+                        string before = target.Symbol;
+                        target.UpdateSymbol(patch.Symbol);
+                        if (!string.Equals(before, target.Symbol, StringComparison.Ordinal))
+                        {
+                            updated++;
+                        }
                     }
                 }
+                catch (ArgumentException ex)
+                {
+                    failures.Add(new BatchPatchFailure(id, ex.Message));
+                }
             }
-            catch (ArgumentException ex)
-            {
-                failures.Add(new BatchPatchFailure(id, ex.Message));
-            }
-        }
 
-        if (updated > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return updated > 0;
+        });
 
         return new BatchPatchResult(distinctIds.Count, updated, failures);
     }
@@ -59,27 +58,26 @@ public sealed class AssetTransactionCommandService : IAssetTransactionCommandSer
     public BatchDeleteResult DeleteMany(IReadOnlyList<Guid> ids)
     {
         List<Guid> distinctIds = ids.Distinct().ToList();
-        List<AssetTransaction> all = this._repository.GetAllTransactions().ToList();
         List<BatchPatchFailure> failures = new();
         int deleted = 0;
 
-        foreach (Guid id in distinctIds)
+        this._repository.Modify(all =>
         {
-            AssetTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
-            if (target is null)
+            foreach (Guid id in distinctIds)
             {
-                failures.Add(new BatchPatchFailure(id, "Asset transaction not found."));
-                continue;
+                AssetTransaction? target = all.FirstOrDefault(t => t.Transaction.Id == id);
+                if (target is null)
+                {
+                    failures.Add(new BatchPatchFailure(id, "Asset transaction not found."));
+                    continue;
+                }
+
+                all.Remove(target);
+                deleted++;
             }
 
-            all.Remove(target);
-            deleted++;
-        }
-
-        if (deleted > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return deleted > 0;
+        });
 
         return new BatchDeleteResult(distinctIds.Count, deleted, failures);
     }
@@ -118,34 +116,36 @@ public sealed class AssetTransactionCommandService : IAssetTransactionCommandSer
             throw new ArgumentException("Split factor must be greater than zero.");
         }
 
-        List<AssetTransaction> all = this._repository.GetAllTransactions().ToList();
-        List<AssetTransaction> targets = all.Where(IsSplitTarget(symbol, asOfDate)).ToList();
         List<BatchPatchFailure> failures = new();
+        int matched = 0;
         int updated = 0;
 
-        foreach (AssetTransaction target in targets)
+        this._repository.Modify(all =>
         {
-            try
+            List<AssetTransaction> targets = all.Where(IsSplitTarget(symbol, asOfDate)).ToList();
+            matched = targets.Count;
+
+            foreach (AssetTransaction target in targets)
             {
-                decimal before = target.Quantity;
-                target.ApplySplitFactor(factor);
-                if (target.Quantity != before)
+                try
                 {
-                    updated++;
+                    decimal before = target.Quantity;
+                    target.ApplySplitFactor(factor);
+                    if (target.Quantity != before)
+                    {
+                        updated++;
+                    }
+                }
+                catch (ArgumentException ex)
+                {
+                    failures.Add(new BatchPatchFailure(target.Transaction.Id, ex.Message));
                 }
             }
-            catch (ArgumentException ex)
-            {
-                failures.Add(new BatchPatchFailure(target.Transaction.Id, ex.Message));
-            }
-        }
 
-        if (updated > 0)
-        {
-            this._repository.Initialize(all);
-        }
+            return updated > 0;
+        });
 
-        return new SplitAdjustmentResult(targets.Count, updated, failures);
+        return new SplitAdjustmentResult(matched, updated, failures);
     }
 
     private static Func<AssetTransaction, bool> IsSplitTarget(string symbol, DateTime? asOfDate) =>

@@ -31,6 +31,16 @@ namespace MyAccountingApp.Core.Persistence
             this._assetTransactions.AddRange(transactions);
         }
 
+        /// <inheritdoc/>
+        public void Modify(Func<List<AssetTransaction>, bool> change)
+        {
+            List<AssetTransaction> rows = this.GetAllTransactions().ToList();
+            if (change(rows))
+            {
+                this.Initialize(rows);
+            }
+        }
+
         public int DeleteByYear(int year)
         {
             return this._assetTransactions.RemoveAll(a => a.Transaction.Date.Year == year);
