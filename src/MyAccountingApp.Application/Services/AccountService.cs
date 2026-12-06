@@ -13,17 +13,20 @@ public sealed class AccountService : IAccountService
     private readonly ITransactionRepository _transactions;
     private readonly IPortfolioRepository _portfolio;
     private readonly IOptionTransactionRepository _options;
+    private readonly IBalanceRepository _balances;
 
     public AccountService(
         IAccountRepository accounts,
         ITransactionRepository transactions,
         IPortfolioRepository portfolio,
-        IOptionTransactionRepository options)
+        IOptionTransactionRepository options,
+        IBalanceRepository balances)
     {
         this._accounts = accounts;
         this._transactions = transactions;
         this._portfolio = portfolio;
         this._options = options;
+        this._balances = balances;
     }
 
     public IReadOnlyList<AccountDto> GetAccounts() =>
@@ -78,6 +81,7 @@ public sealed class AccountService : IAccountService
     {
         // The rows count is read before the file is locked: the data belongs to other repositories.
         int rows = this.CountRowsOf(id);
+        int checkpoints = this._balances.GetAll().Count(c => c.AccountId == id);
         bool deleted = false;
         this._accounts.Modify(book =>
         {
@@ -88,11 +92,11 @@ public sealed class AccountService : IAccountService
             }
 
             int rules = book.Rules.Count(r => r.AccountId == id);
-            if (rules > 0 || rows > 0)
+            if (rules > 0 || rows > 0 || checkpoints > 0)
             {
                 throw new AccountInUseException(
-                    $"The account '{account.Name}' cannot be deleted: {rules} rule(s) point to it and {rows} row(s) of data are assigned to it. " +
-                    "Delete its rules first; the data it holds is never deleted, it only becomes unassigned.");
+                    $"The account '{account.Name}' cannot be deleted: {rules} rule(s) point to it, {rows} row(s) of data are assigned to it and it has {checkpoints} balance checkpoint(s). " +
+                    "Delete its rules and checkpoints first; the data it holds is never deleted, it only becomes unassigned.");
             }
 
             book.Accounts.Remove(account);

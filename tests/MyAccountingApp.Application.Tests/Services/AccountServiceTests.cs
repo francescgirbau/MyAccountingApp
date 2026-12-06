@@ -15,8 +15,9 @@ public class AccountServiceTests
     private readonly InMemoryTransactionRepository _transactions = new();
     private readonly InMemoryPortfolioRepository _portfolio = new();
     private readonly FakeOptionRepository _options = new();
+    private readonly FakeBalanceRepository _balances = new();
 
-    private AccountService Service => new(this._accounts, this._transactions, this._portfolio, this._options);
+    private AccountService Service => new(this._accounts, this._transactions, this._portfolio, this._options, this._balances);
 
     private static SaveAccountRequest Request(string name = "ABN AMRO corrent", string kind = "Cash") =>
         new(name, kind, "EUR", "ABN AMRO");
@@ -201,5 +202,27 @@ public class AccountServiceTests
         AccountInUseException failure = Assert.Throws<AccountInUseException>(() => this.Service.DeleteAccount(account.Id));
 
         Assert.Contains("0 row(s)", failure.Message);
+    }
+
+    [Fact]
+    public void DeleteAccount_Throws_WhenItHasBalanceCheckpoints_AndKeepsThem()
+    {
+        AccountDto account = this.Service.CreateAccount(Request());
+        this._balances.Initialize(new[] { new BalanceCheckpoint(Guid.NewGuid(), account.Id, new DateTime(2025, 1, 31), 1000m, "EUR", BalanceOrigin.Manual) });
+
+        AccountInUseException failure = Assert.Throws<AccountInUseException>(() => this.Service.DeleteAccount(account.Id));
+
+        Assert.Contains("1 balance checkpoint(s)", failure.Message);
+        Assert.Single(this.Service.GetAccounts());
+        Assert.Single(this._balances.GetAll());
+    }
+
+    [Fact]
+    public void DeleteAccount_Deletes_WhenOnlyTheCheckpointsOfOtherAccountsExist()
+    {
+        AccountDto account = this.Service.CreateAccount(Request());
+        this._balances.Initialize(new[] { new BalanceCheckpoint(Guid.NewGuid(), Guid.NewGuid(), new DateTime(2025, 1, 31), 1000m, "EUR", BalanceOrigin.Manual) });
+
+        Assert.True(this.Service.DeleteAccount(account.Id));
     }
 }

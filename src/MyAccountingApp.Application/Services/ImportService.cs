@@ -1,6 +1,7 @@
 using System.Linq;
 using Microsoft.Extensions.Logging;
 using MyAccountingApp.Application.Interfaces;
+using MyAccountingApp.Contracts;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
 using MyAccountingApp.Domain.Interfaces;
@@ -15,6 +16,7 @@ public class ImportService : IImportService
     private readonly IOptionTransactionRepository _optionRepo;
     private readonly ITransactionValidator _validator;
     private readonly ILogger<ImportService> _logger;
+    private readonly IBalanceService? _balances;
 
     public ImportService(
         IBrokerImportService broker,
@@ -22,7 +24,8 @@ public class ImportService : IImportService
         IPortfolioRepository portfolioRepo,
         IOptionTransactionRepository optionRepo,
         ITransactionValidator validator,
-        ILogger<ImportService> logger)
+        ILogger<ImportService> logger,
+        IBalanceService? balances = null)
     {
         this._broker = broker ?? throw new ArgumentNullException(nameof(broker));
         this._transactionRepo = transactionRepo ?? throw new ArgumentNullException(nameof(transactionRepo));
@@ -30,6 +33,7 @@ public class ImportService : IImportService
         this._optionRepo = optionRepo ?? throw new ArgumentNullException(nameof(optionRepo));
         this._validator = validator ?? throw new ArgumentNullException(nameof(validator));
         this._logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        this._balances = balances;
     }
 
     /// <summary>
@@ -53,6 +57,9 @@ public class ImportService : IImportService
         HashSet<AssetTransactionFingerprint> persistedAssetFingerprints = new(
             this._portfolioRepo.GetAllTransactions().Select(t => t.GetFingerprint()));
         HashSet<Domain.Entities.AssetTransaction> skippedAssets = new();
+
+        // The files whose balance column is read once the transactions are persisted.
+        List<(string Path, string Source)> balanceFiles = new();
 
         foreach (string folderPath in folderPaths)
         {
@@ -129,6 +136,7 @@ public class ImportService : IImportService
                             pendingOptions.Add(tx);
                         }
 
+                        balanceFiles.Add((csvFile, source));
                         result.Transactions.AddRange(transactions);
                         result.AssetTransactions.AddRange(freshAssets);
                         result.OptionTransactions.AddRange(optionTransactions);
@@ -149,6 +157,11 @@ public class ImportService : IImportService
         if (!dryRun && pendingOptions.Count > 0)
         {
             _ = this._optionRepo.GetAll();
+        }
+
+        if (!dryRun && this._balances is not null && balanceFiles.Count > 0)
+        {
+            this._balances.EnsureReadable();
         }
 
         // Dry run stops here: the pending batches above describe what an import would do,
@@ -223,6 +236,28 @@ public class ImportService : IImportService
         }
 
         result.SkippedAssetTransactions = skippedAssets.Count;
+
+        // The balances of the files come after the transactions: a file whose balances cannot be read
+        // still has its transactions imported, and says so. Files without a balance column report nothing.
+        if (this._balances is not null)
+        {
+            foreach ((string path, string source) in balanceFiles)
+            {
+                try
+                {
+                    BalanceImportDto? balance = await this._balances.ImportFileAsync(path, source, dryRun);
+                    if (balance is not null)
+                    {
+                        result.Balances.Add(balance);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.Errors.Add($"Error reading the balances of {path}: {ex.Message}");
+                    this._logger.LogError(ex, "Failed to read the balances of {CsvFile}", path);
+                }
+            }
+        }
 
         return result;
     }

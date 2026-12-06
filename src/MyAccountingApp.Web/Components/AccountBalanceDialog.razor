@@ -1,0 +1,76 @@
+<MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Checkpoint is null ? "New balance" : "Edit balance")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">
+            The real balance the bank shows at the end of the day, for example from a statement or the app.
+        </MudText>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudDatePicker @bind-Date="_date" Label="Day" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_currency" Label="Currency" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="Balance" Variant="Variant.Outlined" Format="0.00" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_note" Label="Note (optional)" Variant="Variant.Outlined" Lines="2" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" OnClick="@(() => SetVisibleAsync(false))">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@IsInvalid()" OnClick="@SubmitAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>The checkpoint to edit, or null to create a new one.</summary>
+    [Parameter] public BalanceCheckpointDto? Checkpoint { get; set; }
+
+    /// <summary>The currency a new checkpoint starts with: the main currency of the account.</summary>
+    [Parameter] public string DefaultCurrency { get; set; } = "EUR";
+    [Parameter] public EventCallback<BalanceFormValue> OnSubmit { get; set; }
+
+    private DateTime? _date;
+    private string _currency = "EUR";
+    private decimal _amount;
+    private string _note = string.Empty;
+    private bool _snapshotted;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_snapshotted)
+        {
+            _date = Checkpoint?.Date ?? DateTime.Today;
+            _currency = Checkpoint?.Currency ?? DefaultCurrency;
+            _amount = Checkpoint?.Amount ?? 0m;
+            _note = Checkpoint?.Note ?? string.Empty;
+            _snapshotted = true;
+        }
+        else if (!Visible)
+        {
+            _snapshotted = false;
+        }
+    }
+
+    private bool IsInvalid() =>
+        !_date.HasValue ||
+        string.IsNullOrWhiteSpace(_currency) ||
+        _currency.Trim().Length != 3;
+
+    private async Task SubmitAsync() =>
+        await OnSubmit.InvokeAsync(new BalanceFormValue(Checkpoint?.Id, _date!.Value, _amount, _currency.Trim(), string.IsNullOrWhiteSpace(_note) ? null : _note.Trim()));
+
+    private async Task SetVisibleAsync(bool value)
+    {
+        Visible = value;
+        await VisibleChanged.InvokeAsync(value);
+    }
+}

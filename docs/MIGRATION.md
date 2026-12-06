@@ -30,6 +30,7 @@ Everything below serves that rule.
 | `portfolio.json` | `CompositePortfolioRepository` | Asset lots |
 | `options.json` | `JsonOptionTransactionRepository` | |
 | `accounts.json` | `JsonAccountRepository` | Accounts + source rules in one document (`{ "Accounts": [...], "Rules": [...] }`, enums as text). Absent until the first account is created. Rows are never rewritten by it: the account of a row is computed on reading |
+| `balances.json` | `JsonBalanceRepository` | Balance checkpoints (PAT-2): a plain list of `{ Id, AccountId, Date, Amount, Currency, Origin, SourceRef?, Note? }`, `Origin` as text (`Csv` / `Manual`). Absent until the first checkpoint is saved. Checkpoints are facts; the calculated balance is derived and never stored. A `Csv` checkpoint is identified by account + currency + day, so reading the same file again stores nothing new |
 | `loans.json` | `JsonLoanRepository` | |
 | `loan-movements.json` | `JsonLoanMovementRepository` | |
 | `conversions.json` | `CompositeConversionRepository` | FX quote cache, rebuildable |
@@ -50,7 +51,7 @@ When the vault is locked at startup the memory cache stays empty until unlock �
 - `JsonTransactionRepository.GetAll()` deduplicates by `Transaction.Id` on load (keeps the last occurrence) and rewrites the file when it finds duplicates.
 - `JsonMarketQuoteRepository.GetAll()` deduplicates by symbol + day (keeps the newest).
 
-**Unreadable files (same rule for the 10 repositories, `Core/Persistence/DataFile.cs`)**
+**Unreadable files (same rule for the 11 repositories, `Core/Persistence/DataFile.cs`)**
 
 - A file that **does not exist** is an empty collection (or the default quota).
 - A file that **exists but cannot be interpreted** is never taken for an empty one. That includes an empty or zero-filled file, `null`, the wrong JSON shape, a row the domain rejects and a damaged ciphertext (the vault is unlocked, so the password is right).
@@ -100,7 +101,7 @@ legacy JSON  →  load  →  domain  →  save  →  load again  →  same seman
 ```
 
 **Where:** `tests/MyAccountingApp.Core.Tests/Golden/` — one folder of samples per file of the storage
-inventory (`transactions/`, `portfolio/`, `options/`, `accounts/`, `loans/`, `loan-movements/`, `conversions/`,
+inventory (`transactions/`, `portfolio/`, `options/`, `accounts/`, `balances/`, `loans/`, `loan-movements/`, `conversions/`,
 `pending_conversions/`, `api_quota/`, `market_quotes/`) and one `*GoldenTests.cs` class per folder.
 Every round trip runs twice, in plain text and through `EncryptedJsonFileStorage` with a throwaway
 test vault. `ImplicitHealingGoldenTests.cs` pins the behaviour for duplicates and unreadable files.

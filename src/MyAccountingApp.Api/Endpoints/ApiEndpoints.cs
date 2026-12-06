@@ -22,5 +22,6 @@ public static class ApiEndpoints
         app.MapReportsEndpoints();
         app.MapLoansEndpoints();
         app.MapAccountEndpoints();
+        app.MapBalanceEndpoints();
     }
 }

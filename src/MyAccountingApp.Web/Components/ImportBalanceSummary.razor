@@ -1,0 +1,28 @@
+@foreach (BalanceImportDto item in Items)
+{
+    <MudAlert Severity="@SeverityOf(item)" Class="mb-4" Dense="true">
+        <strong>@item.File</strong>: @Describe(item)
+    </MudAlert>
+}
+
+@code {
+    /// <summary>What each file with a balance column contributes in balance checkpoints.</summary>
+    [Parameter] public IReadOnlyList<BalanceImportDto> Items { get; set; } = new List<BalanceImportDto>();
+
+    /// <summary>When true nothing was saved yet: the wording says what would be.</summary>
+    [Parameter] public bool Preview { get; set; }
+
+    private static Severity SeverityOf(BalanceImportDto item) =>
+        item.Status == "Ready" ? Severity.Info : Severity.Warning;
+
+    private string Describe(BalanceImportDto item) => item.Status switch
+    {
+        "Ready" =>
+            $"{(Preview ? "would save" : "saved")} {item.New} balance(s) for {item.AccountName}" +
+            $"{(item.FirstDate is DateTime first && item.LastDate is DateTime last ? $" ({first:yyyy-MM-dd} to {last:yyyy-MM-dd})" : string.Empty)}" +
+            $"; {item.Existing} already stored.",
+        "NoAccount" => "no source rule covers this file, so no balances are saved. Create a rule for it on the Accounts page and import it again.",
+        "NotCash" => $"it belongs to {item.AccountName}, which is not a cash account, so no balances are saved.",
+        _ => "the file carries no balance values.",
+    };
+}

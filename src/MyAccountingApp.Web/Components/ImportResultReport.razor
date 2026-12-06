@@ -11,6 +11,11 @@
         </MudText>
     </MudAlert>
 
+    @if (Result.Balances is { Count: > 0 })
+    {
+        <ImportBalanceSummary Items="@Result.Balances" Preview="@Preview" />
+    }
+
     @if (Result.SkippedAssetTransactions > 0)
     {
         <MudAlert Severity="Severity.Info" Class="mb-4" Dense="true">

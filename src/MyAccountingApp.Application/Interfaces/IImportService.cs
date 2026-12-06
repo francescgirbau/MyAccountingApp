@@ -28,4 +28,9 @@ public class ImportResult
     /// fingerprint was already present (i.e. the same file was imported before).
     /// </summary>
     public int SkippedAssetTransactions { get; set; }
+
+    /// <summary>
+    /// Gets what each file with a balance column contributes in balance checkpoints: ABN AMRO and Revolut files.
+    /// </summary>
+    public List<BalanceImportDto> Balances { get; init; } = new();
 }
