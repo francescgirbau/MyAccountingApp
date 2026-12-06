@@ -16,14 +16,94 @@ public class AccountServiceTests
     private readonly InMemoryPortfolioRepository _portfolio = new();
     private readonly FakeOptionRepository _options = new();
     private readonly FakeBalanceRepository _balances = new();
+    private readonly FakeLoanRepository _loans = new();
 
-    private AccountService Service => new(this._accounts, this._transactions, this._portfolio, this._options, this._balances);
+    private AccountService Service => new(this._accounts, this._transactions, this._portfolio, this._options, this._balances, this._loans);
 
     private static SaveAccountRequest Request(string name = "ABN AMRO corrent", string kind = "Cash") =>
         new(name, kind, "EUR", "ABN AMRO");
 
     private static Transaction Tx(string? source, DateTime date) =>
         new(date, "Moviment", new Money(10m, "EUR"), TransactionCategory.INCOME, source);
+
+    private Guid StoreLoan(LoanDirection direction = LoanDirection.Borrowed, string currency = "EUR")
+    {
+        Guid id = Guid.NewGuid();
+        this._loans.Add(new Loan(id, "Pare", direction, new Money(30000m, currency), new DateTime(2020, 1, 1)));
+        return id;
+    }
+
+    [Fact]
+    public void CreateAccount_LinksALiabilityToABorrowedLoan_AndReturnsTheLink()
+    {
+        Guid loanId = this.StoreLoan();
+
+        AccountDto created = this.Service.CreateAccount(new SaveAccountRequest("Préstec del pare", "Liability", "eur", null, 100m, null, null, null, loanId));
+
+        Assert.Equal(loanId, created.LoanId);
+        Assert.Equal(loanId, Assert.Single(this.Service.GetAccounts()).LoanId);
+    }
+
+    [Fact]
+    public void CreateAccount_HasNoLoan_WhenTheRequestCarriesNone()
+    {
+        Assert.Null(this.Service.CreateAccount(Request("Hipoteca", "Liability")).LoanId);
+    }
+
+    [Fact]
+    public void CreateAccount_Throws_WhenTheLoanDoesNotExist()
+    {
+        Assert.Throws<ArgumentException>(() => this.Service.CreateAccount(new SaveAccountRequest("Préstec", "Liability", "EUR", LoanId: Guid.NewGuid())));
+        Assert.Empty(this.Service.GetAccounts());
+    }
+
+    [Fact]
+    public void CreateAccount_Throws_WhenTheLoanIsLentByTheOwner()
+    {
+        Guid lent = this.StoreLoan(LoanDirection.Lent);
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateAccount(new SaveAccountRequest("Préstec", "Liability", "EUR", LoanId: lent)));
+    }
+
+    [Fact]
+    public void CreateAccount_Throws_WhenTheCurrencyIsNotTheOneOfTheLoan()
+    {
+        Guid loanId = this.StoreLoan(currency: "USD");
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateAccount(new SaveAccountRequest("Préstec", "Liability", "EUR", LoanId: loanId)));
+    }
+
+    [Fact]
+    public void CreateAccount_Throws_WhenOnlyALiabilityCanFollowALoan()
+    {
+        Guid loanId = this.StoreLoan();
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateAccount(new SaveAccountRequest("Pis", "Property", "EUR", LoanId: loanId)));
+    }
+
+    [Fact]
+    public void UpdateAccount_LinksAndUnlinksTheLoan()
+    {
+        Guid loanId = this.StoreLoan();
+        AccountDto created = this.Service.CreateAccount(Request("Préstec", "Liability"));
+
+        AccountDto? linked = this.Service.UpdateAccount(created.Id, new SaveAccountRequest("Préstec", "Liability", "EUR", LoanId: loanId));
+        AccountDto? unlinked = this.Service.UpdateAccount(created.Id, Request("Préstec", "Liability"));
+
+        Assert.Equal(loanId, linked?.LoanId);
+        Assert.Null(unlinked?.LoanId);
+    }
+
+    [Fact]
+    public void UpdateAccount_KeepsTheLinkUntouched_WhenTheRequestIsRejected()
+    {
+        Guid loanId = this.StoreLoan();
+        AccountDto created = this.Service.CreateAccount(new SaveAccountRequest("Préstec", "Liability", "EUR", LoanId: loanId));
+
+        Assert.Throws<ArgumentException>(() => this.Service.UpdateAccount(created.Id, new SaveAccountRequest("Préstec", "Property", "EUR", LoanId: loanId)));
+
+        Assert.Equal(loanId, Assert.Single(this.Service.GetAccounts()).LoanId);
+    }
 
     [Fact]
     public void CreateAccount_StoresItWithTheFieldsOfTheRequest()

@@ -103,4 +103,51 @@ public class AccountTests
         Assert.Equal("EUR", account.Currency);
         Assert.Equal(100m, account.OwnershipPercent);
     }
+
+    [Fact]
+    public void Constructor_HasNoLoanByDefault_AndKeepsTheOneOfALiability()
+    {
+        Guid loanId = Guid.NewGuid();
+
+        Account plain = new(Guid.NewGuid(), "Hipoteca", null, AccountKind.Liability, "EUR");
+        Account linked = new(Guid.NewGuid(), "Préstec del pare", null, AccountKind.Liability, "EUR", loanId: loanId);
+
+        Assert.Null(plain.LoanId);
+        Assert.Equal(loanId, linked.LoanId);
+    }
+
+    [Theory]
+    [InlineData(AccountKind.Cash)]
+    [InlineData(AccountKind.Funds)]
+    [InlineData(AccountKind.Brokerage)]
+    [InlineData(AccountKind.Crypto)]
+    [InlineData(AccountKind.Property)]
+    public void Constructor_Throws_WhenAnythingButALiabilityFollowsALoan(AccountKind kind)
+    {
+        Assert.Throws<ArgumentException>(() => new Account(Guid.NewGuid(), "Compte", null, kind, "EUR", loanId: Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void Constructor_Throws_WhenTheLoanIsAnEmptyIdentifier()
+    {
+        Assert.Throws<ArgumentException>(() => new Account(Guid.NewGuid(), "Préstec", null, AccountKind.Liability, "EUR", loanId: Guid.Empty));
+    }
+
+    [Fact]
+    public void Update_SetsAndClearsTheLoan_AndKeepsTheAccountWhenItIsRejected()
+    {
+        Guid loanId = Guid.NewGuid();
+        Account account = new(Guid.NewGuid(), "Préstec", null, AccountKind.Liability, "EUR");
+
+        account.Update("Préstec", null, AccountKind.Liability, "EUR", 100m, null, null, null, loanId);
+        Assert.Equal(loanId, account.LoanId);
+
+        Assert.Throws<ArgumentException>(() => account.Update("Pis", null, AccountKind.Property, "EUR", 100m, null, null, null, loanId));
+        Assert.Equal(AccountKind.Liability, account.Kind);
+        Assert.Equal("Préstec", account.Name);
+        Assert.Equal(loanId, account.LoanId);
+
+        account.Update("Préstec", null, AccountKind.Liability, "EUR", 100m, null, null, null);
+        Assert.Null(account.LoanId);
+    }
 }

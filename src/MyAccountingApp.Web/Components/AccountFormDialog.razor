@@ -24,6 +24,18 @@
             <MudItem xs="12" sm="6">
                 <MudNumericField T="decimal" @bind-Value="_ownershipPercent" Label="Ownership %" Variant="Variant.Outlined" Min="@(0.01m)" Max="@(100m)" />
             </MudItem>
+            @if (_kind == "Liability")
+            {
+                <MudItem xs="12">
+                    <MudSelect T="Guid?" @bind-Value="_loanId" Label="Loan it follows (optional)" Variant="Variant.Outlined" FullWidth="true" Clearable="true"
+                               HelperText="Linked, the value is the capital still outstanding on the loan. Otherwise you type the values in.">
+                        @foreach (LoanSummaryDto loan in BorrowedLoans)
+                        {
+                            <MudSelectItem T="Guid?" Value="@((Guid?)loan.LoanId)">@loan.Counterparty — @loan.Principal.ToString("N2") @loan.Currency</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
             <MudItem xs="12" sm="6">
                 <MudDatePicker @bind-Date="_openedOn" Label="Opened on (optional)" Variant="Variant.Outlined" />
             </MudItem>
@@ -49,6 +61,9 @@
     [Parameter] public AccountDto? Account { get; set; }
     [Parameter] public EventCallback<AccountFormValue> OnSubmit { get; set; }
 
+    /// <summary>The loans of the Loans page: the ones you owe can be followed by a liability.</summary>
+    [Parameter] public IReadOnlyList<LoanSummaryDto> Loans { get; set; } = new List<LoanSummaryDto>();
+
     private string _name = string.Empty;
     private string _institution = string.Empty;
     private string _kind = "Cash";
@@ -57,7 +72,10 @@
     private DateTime? _openedOn;
     private DateTime? _closedOn;
     private string _notes = string.Empty;
+    private Guid? _loanId;
     private bool _snapshotted;
+
+    private IEnumerable<LoanSummaryDto> BorrowedLoans => Loans.Where(l => l.Direction == "Borrowed");
 
     protected override void OnParametersSet()
     {
@@ -71,6 +89,7 @@
             _openedOn = Account?.OpenedOn;
             _closedOn = Account?.ClosedOn;
             _notes = Account?.Notes ?? string.Empty;
+            _loanId = Account?.LoanId;
             _snapshotted = true;
         }
         else if (!Visible)
@@ -88,7 +107,7 @@
         (_openedOn.HasValue && _closedOn.HasValue && _closedOn.Value.Date < _openedOn.Value.Date);
 
     private async Task SubmitAsync() =>
-        await OnSubmit.InvokeAsync(new AccountFormValue(Account?.Id, _name, _institution, _kind, _currency, _ownershipPercent, _openedOn, _closedOn, _notes));
+        await OnSubmit.InvokeAsync(new AccountFormValue(Account?.Id, _name, _institution, _kind, _currency, _ownershipPercent, _openedOn, _closedOn, _notes, _kind == "Liability" ? _loanId : null));
 
     private async Task SetVisibleAsync(bool value)
     {

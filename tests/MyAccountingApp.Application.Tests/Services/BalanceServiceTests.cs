@@ -178,6 +178,114 @@ public sealed class BalanceServiceTests : IDisposable
         Assert.Empty(this._balances.GetAll());
     }
 
+    private Account AddAccount(AccountKind kind, string currency = "EUR", Guid? loanId = null)
+    {
+        Account account = new(Guid.NewGuid(), kind.ToString(), null, kind, currency, loanId: loanId);
+        this._accounts.Modify(book =>
+        {
+            book.Accounts.Add(account);
+            return true;
+        });
+        return account;
+    }
+
+    [Theory]
+    [InlineData(AccountKind.Property)]
+    [InlineData(AccountKind.Liability)]
+    public void CreateCheckpoint_KeepsAManualValue_ForAPropertyOrALiability(AccountKind kind)
+    {
+        Account account = this.AddAccount(kind);
+
+        BalanceCheckpointDto created = this.Created(account.Id, Request(new DateTime(2026, 1, 1), 425000m, note: "WOZ 2026"));
+
+        Assert.Equal(("Manual", 425000m, "WOZ 2026"), (created.Origin, created.Amount, created.Note));
+        Assert.Single(this._balances.GetAll());
+    }
+
+    [Theory]
+    [InlineData(AccountKind.Funds)]
+    [InlineData(AccountKind.Crypto)]
+    public void CreateCheckpoint_Throws_ForTheKindsThatHaveNoValuesYet(AccountKind kind)
+    {
+        Account account = this.AddAccount(kind);
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(account.Id, Request(new DateTime(2026, 1, 1), 1m)));
+        Assert.Empty(this._balances.GetAll());
+    }
+
+    [Fact]
+    public void CreateCheckpoint_Throws_ForAValueInAnotherCurrencyThanThePropertyOrLiability()
+    {
+        Account flat = this.AddAccount(AccountKind.Property);
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(flat.Id, Request(new DateTime(2026, 1, 1), 1m, "USD")));
+        Assert.Empty(this._balances.GetAll());
+
+        // A cash account still keeps balances in any currency.
+        this.Created(this._abn.Id, Request(new DateTime(2026, 1, 1), 1m, "USD"));
+    }
+
+    [Fact]
+    public void CreateCheckpoint_Throws_ForALiabilityThatFollowsALoan()
+    {
+        Account father = this.AddAccount(AccountKind.Liability, loanId: Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(father.Id, Request(new DateTime(2026, 1, 1), 1m)));
+        Assert.Empty(this._balances.GetAll());
+    }
+
+    [Fact]
+    public void UpdateCheckpoint_ChangesAValueOfAPropertyInItsCurrency_AndRefusesAnotherCurrencyOrALink()
+    {
+        Account flat = this.AddAccount(AccountKind.Property);
+        Account mortgage = this.AddAccount(AccountKind.Liability);
+        BalanceCheckpointDto value = this.Created(flat.Id, Request(new DateTime(2026, 1, 1), 425000m));
+        BalanceCheckpointDto debt = this.Created(mortgage.Id, Request(new DateTime(2026, 1, 1), 300000m));
+
+        BalanceCheckpointDto changed = this.Updated(value.Id, Request(new DateTime(2026, 1, 1), 430000m, note: "WOZ 2026"));
+        Assert.Equal((430000m, "WOZ 2026"), (changed.Amount, changed.Note));
+        Assert.Throws<ArgumentException>(() => this.Service.UpdateCheckpoint(value.Id, Request(new DateTime(2026, 1, 1), 1m, "USD")));
+
+        // The mortgage is linked to a loan afterwards: its stored entries cannot be edited any more.
+        this._accounts.Modify(book =>
+        {
+            book.Accounts.Remove(mortgage);
+            book.Accounts.Add(new Account(mortgage.Id, mortgage.Name, null, AccountKind.Liability, "EUR", loanId: Guid.NewGuid()));
+            return true;
+        });
+        Assert.Throws<ArgumentException>(() => this.Service.UpdateCheckpoint(debt.Id, Request(new DateTime(2026, 1, 1), 1m)));
+        Assert.Equal(300000m, this._balances.GetAll().Single(c => c.Id == debt.Id).Amount);
+    }
+
+    [Fact]
+    public void CreateCheckpoint_Throws_WhenTheDayAlreadyHasAValueOfAProperty()
+    {
+        Account flat = this.AddAccount(AccountKind.Property);
+        this.Created(flat.Id, Request(new DateTime(2026, 1, 1), 425000m));
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(flat.Id, Request(new DateTime(2026, 1, 1), 1m)));
+    }
+
+    [Fact]
+    public void DeleteCheckpoint_DeletesTheValueOfAProperty()
+    {
+        Account flat = this.AddAccount(AccountKind.Property);
+        BalanceCheckpointDto value = this.Created(flat.Id, Request(new DateTime(2026, 1, 1), 425000m));
+
+        Assert.True(this.Service.DeleteCheckpoint(value.Id));
+        Assert.Empty(this._balances.GetAll());
+    }
+
+    [Fact]
+    public void GetMismatchWarnings_NeverWarnsAboutThePropertiesAndLiabilities()
+    {
+        Account flat = this.AddAccount(AccountKind.Property);
+        this.Created(flat.Id, Request(new DateTime(2025, 1, 1), 400000m));
+        this.Created(flat.Id, Request(new DateTime(2026, 1, 1), 425000m));
+
+        Assert.Empty(this.Service.GetMismatchWarnings());
+    }
+
     [Fact]
     public void CreateCheckpoint_Throws_ForAnInvalidCurrency()
     {

@@ -12,7 +12,8 @@ public sealed record AccountFormValue(
     decimal OwnershipPercent,
     DateTime? OpenedOn,
     DateTime? ClosedOn,
-    string? Notes);
+    string? Notes,
+    Guid? LoanId = null);
 
 /// <summary>A pattern assigned to an account, emitted by the assign dialog.</summary>
 public sealed record AccountAssignValue(string Source, string Pattern, Guid AccountId);

@@ -1,0 +1,29 @@
+{
+  "Accounts": [
+    {
+      "Id": "73000000-0000-0000-0000-000000000001",
+      "Name": "Hipoteca inventada",
+      "Institution": "Banc Fictici",
+      "Kind": "Liability",
+      "Currency": "EUR",
+      "OwnershipPercent": 50,
+      "OpenedOn": null,
+      "ClosedOn": null,
+      "Notes": null,
+      "LoanId": null
+    },
+    {
+      "Id": "73000000-0000-0000-0000-000000000002",
+      "Name": "Préstec inventat",
+      "Institution": null,
+      "Kind": "Liability",
+      "Currency": "EUR",
+      "OwnershipPercent": 100,
+      "OpenedOn": "2020-01-01T00:00:00",
+      "ClosedOn": null,
+      "Notes": "Enllaçat al mòdul Loans",
+      "LoanId": "74000000-0000-0000-0000-000000000001"
+    }
+  ],
+  "Rules": []
+}

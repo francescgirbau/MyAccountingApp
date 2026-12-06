@@ -35,7 +35,7 @@ else
         <RowTemplate>
             <MudTd DataLabel="Name">@context.Name</MudTd>
             <MudTd DataLabel="Institution">@(context.Institution ?? "—")</MudTd>
-            <MudTd DataLabel="Kind">@context.Kind</MudTd>
+            <MudTd DataLabel="Kind">@context.Kind@(context.LoanId.HasValue ? " (loan)" : "")</MudTd>
             <MudTd DataLabel="Curr.">@context.Currency</MudTd>
             <MudTd DataLabel="Ownership">@context.OwnershipPercent.ToString("0.##")%</MudTd>
             <MudTd DataLabel="Opened">@(context.OpenedOn?.ToString("yyyy-MM-dd") ?? "—")</MudTd>
@@ -56,6 +56,12 @@ else
                                    Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"
                                    OnClick="@(() => OnBalances.InvokeAsync(context))" />
                 }
+                @if (context.Kind == "Property" || context.Kind == "Liability")
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.RequestQuote" Size="Size.Small" aria-label="Values"
+                                   Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"
+                                   OnClick="@(() => OnValues.InvokeAsync(context))" />
+                }
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit account"
                                OnClick="@(() => OnEdit.InvokeAsync(context))" />
                 <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" aria-label="Close account"
@@ -73,6 +79,7 @@ else
     [Parameter] public EventCallback OnRefresh { get; set; }
     [Parameter] public Guid? SelectedId { get; set; }
     [Parameter] public EventCallback<AccountDto> OnBalances { get; set; }
+    [Parameter] public EventCallback<AccountDto> OnValues { get; set; }
     [Parameter] public EventCallback<AccountDto> OnEdit { get; set; }
     [Parameter] public EventCallback<AccountDto> OnClose { get; set; }
     [Parameter] public EventCallback<AccountDto> OnDelete { get; set; }

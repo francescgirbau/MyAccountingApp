@@ -15,8 +15,9 @@ else
     <AccountList Accounts="@_accounts"
                  OnNew="@OpenNewDialog"
                  OnRefresh="@LoadDataAsync"
-                 SelectedId="@(_balanceAccount?.Id)"
+                 SelectedId="@(_balanceAccount?.Id ?? _valuesAccount?.Id)"
                  OnBalances="@OpenBalancesAsync"
+                 OnValues="@OpenValuesAsync"
                  OnEdit="@OpenEditDialog"
                  OnClose="@CloseAccountAsync"
                  OnDelete="@OpenDeleteDialog" />
@@ -28,6 +29,13 @@ else
                              OnEdit="@OpenEditBalanceDialog" OnDelete="@OpenDeleteBalanceDialog" />
     }
 
+    @if (_valuesAccount is not null)
+    {
+        <AccountValuesPanel Account="@_valuesAccount" Values="@_values"
+                            OnAdd="@OpenNewValueDialog" OnClose="@CloseValues"
+                            OnEdit="@OpenEditValueDialog" OnDelete="@OpenDeleteValueDialog" />
+    }
+
     <MudText Typo="Typo.h5" Class="mt-8 mb-2">Rules</MudText>
     <AccountRuleList Rules="@_rules" Accounts="@_accounts" OnDelete="@DeleteRuleAsync" />
 
@@ -35,7 +43,7 @@ else
     <AccountUnassignedSources Sources="@_sources" CanAssign="@(_accounts.Count > 0)" OnAssign="@OpenAssignDialog" />
 }
 
-<AccountFormDialog @bind-Visible="_showFormDialog" Account="@_editTarget" OnSubmit="@SaveAccountAsync" />
+<AccountFormDialog @bind-Visible="_showFormDialog" Account="@_editTarget" Loans="@_loans" OnSubmit="@SaveAccountAsync" />
 
 <AccountDeleteDialog @bind-Visible="_showDeleteDialog" Target="@_deleteTarget" OnConfirm="@DeleteAccountAsync" />
 
@@ -45,10 +53,15 @@ else
 
 <AccountBalanceDeleteDialog @bind-Visible="_showBalanceDeleteDialog" Target="@_balanceDeleteTarget" OnConfirm="@DeleteBalanceAsync" />
 
+<AccountValueDialog @bind-Visible="_showValueDialog" Entry="@_valueEditTarget" Currency="@(_valuesAccount?.Currency ?? "EUR")" OnSubmit="@SaveValueAsync" />
+
+<AccountValueDeleteDialog @bind-Visible="_showValueDeleteDialog" Target="@_valueDeleteTarget" OnConfirm="@DeleteValueAsync" />
+
 @code {
     private List<AccountDto> _accounts = new();
     private List<SourceRuleDto> _rules = new();
     private List<UnassignedSourceDto> _sources = new();
+    private List<LoanSummaryDto> _loans = new();
     private bool _loading = true;
 
     private bool _showFormDialog;
@@ -57,11 +70,18 @@ else
 
     private bool _showBalanceDialog;
     private bool _showBalanceDeleteDialog;
+    private bool _showValueDialog;
+    private bool _showValueDeleteDialog;
 
     private AccountDto? _balanceAccount;
     private AccountBalanceDto? _balance;
     private BalanceCheckpointDto? _balanceEditTarget;
     private BalanceCheckpointDto? _balanceDeleteTarget;
+
+    private AccountDto? _valuesAccount;
+    private AccountValuesDto? _values;
+    private AccountValueEntryDto? _valueEditTarget;
+    private AccountValueEntryDto? _valueDeleteTarget;
 
     private AccountDto? _editTarget;
     private AccountDeleteTarget? _deleteTarget;
@@ -80,6 +100,7 @@ else
             _accounts = await Http.GetFromJsonAsync<List<AccountDto>>("/api/accounts") ?? new();
             _rules = await Http.GetFromJsonAsync<List<SourceRuleDto>>("/api/accounts/rules") ?? new();
             _sources = await Http.GetFromJsonAsync<List<UnassignedSourceDto>>("/api/accounts/unassigned-sources") ?? new();
+            _loans = await Http.GetFromJsonAsync<List<LoanSummaryDto>>("/api/loans") ?? new();
         }
         catch (Exception ex)
         {
@@ -115,6 +136,7 @@ else
             openedOn = value.OpenedOn,
             closedOn = value.ClosedOn,
             notes = string.IsNullOrWhiteSpace(value.Notes) ? null : value.Notes.Trim(),
+            loanId = value.LoanId,
         };
 
         try
@@ -154,6 +176,7 @@ else
             openedOn = account.OpenedOn,
             closedOn,
             notes = account.Notes,
+            loanId = account.LoanId,
         };
 
         try
@@ -262,6 +285,7 @@ else
             return;
         }
 
+        CloseValues();
         _balanceAccount = account;
         await LoadBalanceAsync();
     }
@@ -352,6 +376,108 @@ else
         catch (Exception ex)
         {
             Snackbar.Add($"Error deleting balance: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task OpenValuesAsync(AccountDto account)
+    {
+        if (_valuesAccount?.Id == account.Id)
+        {
+            CloseValues();
+            return;
+        }
+
+        CloseBalances();
+        _valuesAccount = account;
+        await LoadValuesAsync();
+    }
+
+    private void CloseValues()
+    {
+        _valuesAccount = null;
+        _values = null;
+    }
+
+    private async Task LoadValuesAsync()
+    {
+        if (_valuesAccount is null) return;
+
+        _values = null;
+        try
+        {
+            _values = await Http.GetFromJsonAsync<AccountValuesDto>($"/api/accounts/{_valuesAccount.Id}/values");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading values: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenNewValueDialog()
+    {
+        _valueEditTarget = null;
+        _showValueDialog = true;
+    }
+
+    private void OpenEditValueDialog(AccountValueEntryDto entry)
+    {
+        _valueEditTarget = entry;
+        _showValueDialog = true;
+    }
+
+    private void OpenDeleteValueDialog(AccountValueEntryDto entry)
+    {
+        _valueDeleteTarget = entry;
+        _showValueDeleteDialog = true;
+    }
+
+    private async Task SaveValueAsync(BalanceFormValue value)
+    {
+        if (_valuesAccount is null) return;
+
+        var payload = new { date = value.Date, amount = value.Amount, currency = value.Currency, note = value.Note };
+
+        try
+        {
+            HttpResponseMessage response = value.Id is Guid id
+                ? await Http.PutAsJsonAsync($"/api/balances/{id}", payload)
+                : await Http.PostAsJsonAsync($"/api/accounts/{_valuesAccount.Id}/balances", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add(value.Id is null ? "Value added" : "Value updated", Severity.Success);
+                _showValueDialog = false;
+                await LoadValuesAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to save value: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error saving value: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DeleteValueAsync(AccountValueEntryDto entry)
+    {
+        try
+        {
+            HttpResponseMessage response = await Http.DeleteAsync($"/api/balances/{entry.Id}");
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Value deleted", Severity.Success);
+                _showValueDeleteDialog = false;
+                await LoadValuesAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to delete value: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting value: {ex.Message}", Severity.Error);
         }
     }
 }

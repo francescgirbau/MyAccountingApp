@@ -1,0 +1,69 @@
+<MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Entry is null ? "New value" : "Edit value")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">
+            The figure as the document reads, whole (the WOZ value, the outstanding capital), from the day it holds. It is kept until the next value.
+        </MudText>
+        <MudGrid>
+            <MudItem xs="12" sm="6">
+                <MudDatePicker @bind-Date="_date" Label="Holds from" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" Value="@Currency" Label="Currency" Variant="Variant.Outlined" ReadOnly="true" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="Value" Variant="Variant.Outlined" Format="0.00" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_note" Label="Note (for example WOZ 2026)" Variant="Variant.Outlined" Lines="2" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" OnClick="@(() => SetVisibleAsync(false))">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!_date.HasValue)" OnClick="@SubmitAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>The value to edit, or null to create a new one.</summary>
+    [Parameter] public AccountValueEntryDto? Entry { get; set; }
+
+    /// <summary>The currency of the account, which every value is in.</summary>
+    [Parameter] public string Currency { get; set; } = "EUR";
+    [Parameter] public EventCallback<BalanceFormValue> OnSubmit { get; set; }
+
+    private DateTime? _date;
+    private decimal _amount;
+    private string _note = string.Empty;
+    private bool _snapshotted;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_snapshotted)
+        {
+            _date = Entry?.Date ?? DateTime.Today;
+            _amount = Entry?.Amount ?? 0m;
+            _note = Entry?.Note ?? string.Empty;
+            _snapshotted = true;
+        }
+        else if (!Visible)
+        {
+            _snapshotted = false;
+        }
+    }
+
+    private async Task SubmitAsync() =>
+        await OnSubmit.InvokeAsync(new BalanceFormValue(Entry?.Id, _date!.Value, _amount, Currency, string.IsNullOrWhiteSpace(_note) ? null : _note.Trim()));
+
+    private async Task SetVisibleAsync(bool value)
+    {
+        Visible = value;
+        await VisibleChanged.InvokeAsync(value);
+    }
+}

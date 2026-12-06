@@ -30,6 +30,30 @@ public sealed class LoanQuery : ILoanQuery
         return loan is null ? null : this.ToSummary(loan, this._movementRepo.GetByLoan(loanId));
     }
 
+    public LoanOutstandingDto? GetOutstanding(Guid loanId, DateTime asOf)
+    {
+        Loan? loan = this._loanRepo.GetById(loanId);
+        DateTime day = asOf.Date;
+        if (loan is null || loan.StartDate.Date > day)
+        {
+            return null;
+        }
+
+        List<LoanMovement> repayments = this._movementRepo.GetByLoan(loanId)
+            .Where(m => m.Type == LoanMovementType.Repayment && m.Transaction.Date.Date <= day)
+            .ToList();
+        decimal repaid = repayments.Sum(m => m.Transaction.Money.Amount);
+        DateTime lastDay = repayments.Count > 0
+            ? repayments.Max(m => m.Transaction.Date.Date)
+            : loan.StartDate.Date;
+        return new LoanOutstandingDto(
+            loan.Id,
+            loan.Direction.ToString(),
+            loan.Principal.Amount - repaid,
+            loan.Principal.Currency,
+            lastDay);
+    }
+
     private LoanSummaryDto ToSummary(Loan loan, IEnumerable<LoanMovement> movements)
     {
         List<LoanMovement> loanMovements = movements.Where(m => m.LoanId == loan.Id).ToList();

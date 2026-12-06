@@ -39,6 +39,46 @@ public class AccountsGoldenTests : GoldenTestBase
         });
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WithLoan_RoundTripsTheLinkOfALiability_AndNullWhenThereIsNone(bool encrypted)
+    {
+        this.Check("with-loan.json", encrypted, book =>
+        {
+            Assert.Equal(2, book.Accounts.Count);
+            Assert.Null(book.Accounts[0].LoanId);
+            Assert.Equal(Guid.Parse("74000000-0000-0000-0000-000000000001"), book.Accounts[1].LoanId);
+            Assert.Equal(AccountKind.Liability, book.Accounts[1].Kind);
+            Assert.Equal("Enllaçat al mòdul Loans", book.Accounts[1].Notes);
+        });
+    }
+
+    [Fact]
+    public void FilesWrittenBeforeTheLoanLink_LoadWithNoLoan_AndSaveItAsNull()
+    {
+        string path = this.CopySample("accounts", "current.json", "accounts.json");
+        JsonAccountRepository repository = new(path);
+
+        AccountBook book = repository.Get();
+        Assert.All(book.Accounts, account => Assert.Null(account.LoanId));
+        repository.Initialize(book);
+
+        Assert.All(repository.Get().Accounts, account => Assert.Null(account.LoanId));
+        Assert.Contains("\"LoanId\": null", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Saved_StoresTheLoanLinkAsAnIdentifier()
+    {
+        string path = this.CopySample("accounts", "with-loan.json", "accounts.json");
+        JsonAccountRepository repository = new(path);
+
+        repository.Initialize(repository.Get());
+
+        Assert.Contains("\"LoanId\": \"74000000-0000-0000-0000-000000000001\"", File.ReadAllText(path));
+    }
+
     [Fact]
     public void Saved_StoresTheKindAsText()
     {

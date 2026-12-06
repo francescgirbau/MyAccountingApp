@@ -68,10 +68,7 @@ public sealed class BalanceService : IBalanceService
             return null;
         }
 
-        if (account.Kind != AccountKind.Cash)
-        {
-            throw new ArgumentException("Balances are only kept for cash accounts.", nameof(accountId));
-        }
+        RequireKeepsEntries(account, request);
 
         BalanceCheckpoint checkpoint = new(Guid.NewGuid(), accountId, request.Date, request.Amount, request.Currency, BalanceOrigin.Manual, null, request.Note);
         this._balances.Modify(all =>
@@ -85,6 +82,14 @@ public sealed class BalanceService : IBalanceService
 
     public BalanceCheckpointDto? UpdateCheckpoint(Guid id, SaveBalanceCheckpointRequest request)
     {
+        // The account is read before the checkpoints file is locked, as the other services do with their lists.
+        Guid? accountId = this._balances.GetAll().FirstOrDefault(c => c.Id == id)?.AccountId;
+        Account? account = accountId is null ? null : this._accounts.Get().Accounts.FirstOrDefault(a => a.Id == accountId);
+        if (account is not null)
+        {
+            RequireKeepsEntries(account, request);
+        }
+
         BalanceCheckpoint? updated = null;
         this._balances.Modify(all =>
         {
@@ -196,6 +201,34 @@ public sealed class BalanceService : IBalanceService
     }
 
     public void EnsureReadable() => _ = this._balances.GetAll();
+
+    /// <summary>
+    /// Cash accounts keep balances in any currency. A property or a liability keeps values typed in, in its own
+    /// currency, unless it follows a loan, whose capital is read from the loans module. Other kinds keep none yet.
+    /// </summary>
+    private static void RequireKeepsEntries(Account account, SaveBalanceCheckpointRequest request)
+    {
+        switch (account.Kind)
+        {
+            case AccountKind.Cash:
+                return;
+            case AccountKind.Property:
+            case AccountKind.Liability:
+                if (account.LoanId.HasValue)
+                {
+                    throw new ArgumentException("This liability follows a loan: its value is the outstanding capital of the loan, not a value typed in.", nameof(account));
+                }
+
+                if (!string.Equals(request.Currency?.Trim(), account.Currency, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new ArgumentException($"The value must be in the currency of the account ({account.Currency}).", nameof(request));
+                }
+
+                return;
+            default:
+                throw new ArgumentException("Balances are only kept for cash accounts, properties and liabilities.", nameof(account));
+        }
+    }
 
     private static BalanceCheckpointDto ToDto(CheckpointEvaluation evaluation)
     {

@@ -14,19 +14,22 @@ public sealed class AccountService : IAccountService
     private readonly IPortfolioRepository _portfolio;
     private readonly IOptionTransactionRepository _options;
     private readonly IBalanceRepository _balances;
+    private readonly ILoanRepository _loans;
 
     public AccountService(
         IAccountRepository accounts,
         ITransactionRepository transactions,
         IPortfolioRepository portfolio,
         IOptionTransactionRepository options,
-        IBalanceRepository balances)
+        IBalanceRepository balances,
+        ILoanRepository loans)
     {
         this._accounts = accounts;
         this._transactions = transactions;
         this._portfolio = portfolio;
         this._options = options;
         this._balances = balances;
+        this._loans = loans;
     }
 
     public IReadOnlyList<AccountDto> GetAccounts() =>
@@ -34,6 +37,7 @@ public sealed class AccountService : IAccountService
 
     public AccountDto CreateAccount(SaveAccountRequest request)
     {
+        this.RequireLinkableLoan(request);
         Account account = new(
             Guid.NewGuid(),
             request.Name,
@@ -43,7 +47,8 @@ public sealed class AccountService : IAccountService
             request.OwnershipPercent,
             request.OpenedOn,
             request.ClosedOn,
-            request.Notes);
+            request.Notes,
+            request.LoanId);
         this._accounts.Modify(book =>
         {
             book.Accounts.Add(account);
@@ -54,6 +59,7 @@ public sealed class AccountService : IAccountService
 
     public AccountDto? UpdateAccount(Guid id, SaveAccountRequest request)
     {
+        this.RequireLinkableLoan(request);
         Account? updated = null;
         this._accounts.Modify(book =>
         {
@@ -71,7 +77,8 @@ public sealed class AccountService : IAccountService
                 request.OwnershipPercent,
                 request.OpenedOn,
                 request.ClosedOn,
-                request.Notes);
+                request.Notes,
+                request.LoanId);
             return true;
         });
         return updated is null ? null : ToDto(updated);
@@ -195,10 +202,35 @@ public sealed class AccountService : IAccountService
             account.OwnershipPercent,
             account.OpenedOn,
             account.ClosedOn,
-            account.Notes);
+            account.Notes,
+            account.LoanId);
 
     private static SourceRuleDto ToDto(SourceRule rule) =>
         new(rule.Id, rule.Pattern, rule.AccountId);
+
+    /// <summary>
+    /// A linked loan must exist, be a debt of the owner and be in the currency of the account, so that its
+    /// outstanding capital can stand for the value of the account. Read before the accounts file is locked.
+    /// </summary>
+    private void RequireLinkableLoan(SaveAccountRequest request)
+    {
+        if (request.LoanId is not Guid loanId)
+        {
+            return;
+        }
+
+        Loan loan = this._loans.GetById(loanId)
+            ?? throw new ArgumentException("The loan does not exist.", nameof(request));
+        if (loan.Direction != LoanDirection.Borrowed)
+        {
+            throw new ArgumentException("Only a loan you owe can be linked to a liability.", nameof(request));
+        }
+
+        if (!string.Equals(loan.Principal.Currency, request.Currency?.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException($"The currency of the account must be the one of the loan ({loan.Principal.Currency}).", nameof(request));
+        }
+    }
 
     private int CountRowsOf(Guid accountId)
     {
