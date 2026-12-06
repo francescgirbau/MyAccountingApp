@@ -115,6 +115,8 @@ Every round trip runs twice, in plain text and through `EncryptedJsonFileStorage
 test vault. `ImplicitHealingGoldenTests.cs` pins the behaviour for duplicates and unreadable files.
 A test marked `Skip = "BUG: ..."` is a known incompatibility listed in `docs/BACKLOG.md`.
 
+The backup envelope has its own golden files in `tests/MyAccountingApp.Application.Tests/Golden/full-export/` (`v2-complete.json`, pinned byte for byte against the export, and `v1-legacy.json`); the folder is not called `backup` because `.gitignore` ignores `Backup*/`.
+
 **How to add a sample:**
 
 1. Add `Golden/<folder>/<name>.json` with **fictitious** data only. `.gitignore` ignores `*.json`

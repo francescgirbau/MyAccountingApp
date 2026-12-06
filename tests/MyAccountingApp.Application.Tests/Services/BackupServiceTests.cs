@@ -273,7 +273,7 @@ public class BackupServiceTests
         Assert.Single(fixture.Balances.GetAll());
     }
 
-    private static string GoldenPath(string name) => Path.Combine(AppContext.BaseDirectory, "Golden", "backup", name);
+    private static string GoldenPath(string name) => Path.Combine(AppContext.BaseDirectory, "Golden", "full-export", name);
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n").Trim();
 

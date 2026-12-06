@@ -1,0 +1,131 @@
+{
+  "version": 2,
+  "transactions": [
+    {
+      "Id": "11111111-1111-1111-1111-111111111111",
+      "Date": "2024-03-15T00:00:00",
+      "Description": "N\u00F2mina mar\u00E7",
+      "Money": {
+        "Amount": 2500.50,
+        "Currency": "EUR"
+      },
+      "Category": "INCOME",
+      "Source": "bank-fictici.csv"
+    }
+  ],
+  "assetTransactions": [
+    {
+      "Transaction": {
+        "Id": "99999999-9999-9999-9999-999999999999",
+        "Date": "2024-02-12T00:00:00",
+        "Description": "Compra FAKE",
+        "Money": {
+          "Amount": 1234.5678,
+          "Currency": "USD"
+        },
+        "Category": "INVESTMENT",
+        "Source": "broker-fictici.csv"
+      },
+      "Symbol": "FAKE",
+      "Quantity": 12.345,
+      "Type": "Buy",
+      "Source": "broker-fictici.csv"
+    }
+  ],
+  "optionTransactions": [
+    {
+      "Transaction": {
+        "Id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+        "Date": "2024-04-02T00:00:00",
+        "Description": "Opci\u00F3 FAKE",
+        "Money": {
+          "Amount": 87.25,
+          "Currency": "USD"
+        },
+        "Category": "INVESTMENT",
+        "Source": "broker-fictici.csv"
+      },
+      "Symbol": "FAKE 240621C00100000",
+      "Isin": "US0000000001",
+      "Quantity": 2,
+      "Type": "Buy"
+    }
+  ],
+  "loans": [
+    {
+      "Id": "22222222-2222-2222-2222-222222222222",
+      "Counterparty": "Germ\u00E0",
+      "Direction": "Lent",
+      "Principal": {
+        "Amount": 1500,
+        "Currency": "EUR"
+      },
+      "StartDate": "2023-09-01T00:00:00",
+      "Notes": "Sense inter\u00E8s",
+      "IsClosed": false
+    }
+  ],
+  "loanMovements": [
+    {
+      "Id": "33333333-3333-3333-3333-333333333333",
+      "LoanId": "22222222-2222-2222-2222-222222222222",
+      "Transaction": {
+        "Id": "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+        "Date": "2024-01-10T00:00:00",
+        "Description": "Retorn parcial",
+        "Money": {
+          "Amount": 300,
+          "Currency": "EUR"
+        },
+        "Category": "LOAN_IN",
+        "Source": "Loan"
+      },
+      "Type": "Repayment"
+    }
+  ],
+  "accounts": [
+    {
+      "Id": "44444444-4444-4444-4444-444444444444",
+      "Name": "Compte n\u00F2mina",
+      "Institution": "Banc fictici",
+      "Kind": "Cash",
+      "Currency": "EUR",
+      "OwnershipPercent": 100,
+      "OpenedOn": null,
+      "ClosedOn": null,
+      "Notes": null,
+      "LoanId": null
+    },
+    {
+      "Id": "55555555-5555-5555-5555-555555555555",
+      "Name": "Pis",
+      "Institution": null,
+      "Kind": "Property",
+      "Currency": "EUR",
+      "OwnershipPercent": 50,
+      "OpenedOn": "2020-05-01T00:00:00",
+      "ClosedOn": null,
+      "Notes": "WOZ",
+      "LoanId": null
+    }
+  ],
+  "rules": [
+    {
+      "Id": "66666666-6666-6666-6666-666666666666",
+      "Pattern": "bank-fictici*",
+      "AccountId": "44444444-4444-4444-4444-444444444444"
+    }
+  ],
+  "balanceCheckpoints": [
+    {
+      "Id": "77777777-7777-7777-7777-777777777777",
+      "AccountId": "55555555-5555-5555-5555-555555555555",
+      "Date": "2026-01-01T00:00:00",
+      "Amount": 410000.75,
+      "Currency": "EUR",
+      "Origin": "Manual",
+      "SourceRef": null,
+      "Note": "WOZ 2026"
+    }
+  ]
+}
