@@ -1,0 +1,120 @@
+using System.Globalization;
+using MyAccountingApp.Contracts;
+
+namespace MyAccountingApp.Web.Services;
+
+/// <summary>
+/// Words and figures of the net worth page: the names of the classes, the reasons a line does not add up, and the notes of the investments.
+/// </summary>
+public static class NetWorthDisplay
+{
+    /// <summary>Gets the title of a class of wealth.</summary>
+    /// <param name="key">The key of the class.</param>
+    /// <returns>The title.</returns>
+    public static string ClassTitle(string key) => key switch
+    {
+        "Cash" => "Cash",
+        "Investments" => "Investments",
+        "Crypto" => "Crypto",
+        "Property" => "Property",
+        "Liability" => "Debts",
+        _ => key,
+    };
+
+    /// <summary>Writes an amount in EUR with its sign: debts are shown as negative.</summary>
+    /// <param name="amountEur">The amount, as a positive number for debts.</param>
+    /// <param name="sign">+1 for assets, -1 for debts.</param>
+    /// <returns>The amount, two decimals and the euro sign.</returns>
+    public static string Eur(decimal amountEur, int sign = 1) =>
+        $"{(sign < 0 && amountEur != 0m ? "−" : string.Empty)}{amountEur.ToString("N2", CultureInfo.CurrentCulture)} €";
+
+    /// <summary>Writes the net worth, which can be negative.</summary>
+    /// <param name="netWorthEur">The net worth.</param>
+    /// <returns>The amount, two decimals and the euro sign.</returns>
+    public static string NetWorth(decimal netWorthEur) =>
+        $"{netWorthEur.ToString("N2", CultureInfo.CurrentCulture)} €";
+
+    /// <summary>Writes the share of a class over the assets.</summary>
+    /// <param name="fraction">The share as a fraction (0.25 is 25%), or null.</param>
+    /// <returns>The percentage with one decimal, or a dash.</returns>
+    public static string Percent(decimal? fraction) =>
+        fraction is decimal value ? value.ToString("P1", CultureInfo.CurrentCulture) : "—";
+
+    /// <summary>Writes the value of a line in its own currency: a quantity of coins for a crypto account.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The value and its currency, or a dash when there is none.</returns>
+    public static string Value(NetWorthLineDto line)
+    {
+        if (line.Value is not decimal value)
+        {
+            return "—";
+        }
+
+        string amount = line.Kind == "Crypto"
+            ? value.ToString("0.########", CultureInfo.CurrentCulture)
+            : value.ToString("N2", CultureInfo.CurrentCulture);
+        return $"{amount} {line.Currency}";
+    }
+
+    /// <summary>Writes the own share of a line in EUR, or why there is none.</summary>
+    /// <param name="line">The line.</param>
+    /// <param name="sign">+1 for assets, -1 for debts.</param>
+    /// <returns>The amount in EUR, or the reason it does not add up.</returns>
+    public static string OwnShare(NetWorthLineDto line, int sign) =>
+        line.OwnShareEur is decimal eur ? Eur(eur, sign) : Reason(line.Reason);
+
+    /// <summary>Says why a line does not add up.</summary>
+    /// <param name="reason">The reason the API gives.</param>
+    /// <returns>A short text for the table.</returns>
+    public static string Reason(string? reason) => reason switch
+    {
+        "NoValue" => "No value yet",
+        "NoFxRate" => "No exchange rate",
+        "OnlyAvailableToday" => "Only available today",
+        _ => "—",
+    };
+
+    /// <summary>Writes the tooltip of data that is old.</summary>
+    /// <param name="ageDays">The age of the data in days.</param>
+    /// <returns>The tooltip.</returns>
+    public static string StaleTooltip(int ageDays) => ageDays == 1 ? "Data from 1 day ago" : $"Data from {ageDays} days ago";
+
+    /// <summary>Writes the notes under the line of the investments.</summary>
+    /// <param name="investments">What the line is made of, or null when the day is not today.</param>
+    /// <returns>The notes, in the order they are shown.</returns>
+    public static IReadOnlyList<string> InvestmentNotes(NetWorthInvestmentsDto? investments)
+    {
+        List<string> notes = new();
+        if (investments is not null && investments.PositionsAtCost > 0)
+        {
+            notes.Add($"{investments.PositionsAtCost} {(investments.PositionsAtCost == 1 ? "position" : "positions")} valued at cost ({Eur(investments.AtCostEur)}), as they have no price.");
+        }
+
+        if (investments is not null && investments.PositionsWithoutValue > 0)
+        {
+            notes.Add($"{investments.PositionsWithoutValue} {(investments.PositionsWithoutValue == 1 ? "position has" : "positions have")} no price and no exchange rate to convert the cost: not counted.");
+        }
+
+        notes.Add("The cash held inside the brokers is not included yet.");
+        return notes;
+    }
+
+    /// <summary>Writes the warning at the top of the page.</summary>
+    /// <param name="netWorth">The net worth.</param>
+    /// <returns>The warning, or null when there is nothing to warn about.</returns>
+    public static string? Warning(NetWorthDto netWorth)
+    {
+        List<string> parts = new();
+        if (netWorth.NotCountedAccountCount > 0)
+        {
+            parts.Add($"{netWorth.NotCountedAccountCount} {(netWorth.NotCountedAccountCount == 1 ? "account does" : "accounts do")} not add up (no value or no exchange rate)");
+        }
+
+        if (netWorth.StaleAccountCount > 0)
+        {
+            parts.Add($"{netWorth.StaleAccountCount} {(netWorth.StaleAccountCount == 1 ? "account has" : "accounts have")} data older than {netWorth.StaleAfterDays} days");
+        }
+
+        return parts.Count == 0 ? null : string.Join("; ", parts) + ".";
+    }
+}

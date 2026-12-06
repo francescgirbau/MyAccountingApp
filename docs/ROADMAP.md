@@ -57,6 +57,7 @@
 | PAT-3 | feat(valors): valors del pis, la hipoteca i el préstec del pare (`Account.LoanId`, valors manuals amb data i nota reaprofitant els checkpoints, servei `AccountValuationService` que dona el valor de qualsevol compte a una data, `GET /api/accounts/{id}/value`, panell Values i selector de préstec a Accounts) | 🟡 PR obert |
 | PAT-4 | feat(valor-eur): valor en EUR de tots els comptes i cripto en custòdia pròpia (ADA a CoinGecko amb `CurrencyApi:CoinGeckoCoins`, `Currencies.ADA`, comptes `Crypto` amb la quantitat de monedes a mà com a checkpoints, `ValueEur`/`OwnShareEur`/`EurReason` a `AccountValuationService`, panell de quantitats i EUR a Accounts) | 🟡 PR obert |
 | PAT-2B | fix(importadors): el sentit de les transferències el decideix el signe de l'import (negatiu → `TRANSFER`, positiu → `DEPOSIT`) a ABN AMRO, MyInvestor, SelfBank, Degiro i els CSV genèrics; les dades ja importades no es toquen (es corregiran amb la recàrrega final, REF-1) | 🟡 PR obert |
+| PAT-5 | feat(patrimoni): pantalla Net worth (`/net-worth`, `GET /api/net-worth?asOf=`): patrimoni net en EUR a data d'avui, per classe (Cash, Investments, Crypto, Property, Debts) i per compte amb la data de les dades i l'avís de dades antigues (> 45 dies) o comptes que no sumen; la línia d'Inversions és provisional (valor de mercat del portfolio, posicions sense preu al cost) | 🟡 PR obert |
 
 ## Llegenda
 

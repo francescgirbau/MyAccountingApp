@@ -1,0 +1,64 @@
+@page "/net-worth"
+@inject HttpClient Http
+@inject ISnackbar Snackbar
+
+<PageTitle>Net worth</PageTitle>
+
+<div class="d-flex flex-wrap align-center gap-4 mb-4">
+    <MudText Typo="Typo.h3">Net worth</MudText>
+    <MudSpacer />
+    <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@LoadAsync" Disabled="@_loading" aria-label="Refresh" />
+</div>
+
+@if (_netWorth is null)
+{
+    @if (_loading)
+    {
+        <div class="d-flex flex-column gap-4">
+            <MudSkeleton Width="100%" Height="140px" />
+            <MudSkeleton Width="100%" Height="200px" />
+        </div>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error">The net worth could not be loaded.</MudAlert>
+    }
+}
+else
+{
+    <NetWorthTotal NetWorth="@_netWorth" />
+
+    <NetWorthNotices NetWorth="@_netWorth" />
+
+    @foreach (NetWorthClassDto netWorthClass in _netWorth.Classes)
+    {
+        <NetWorthClassSection Section="@netWorthClass" Investments="@_netWorth.Investments" />
+    }
+}
+
+@code {
+    private NetWorthDto? _netWorth;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        try
+        {
+            _netWorth = await Http.GetFromJsonAsync<NetWorthDto>("/api/net-worth");
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading the net worth: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

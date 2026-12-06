@@ -236,6 +236,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IAccountService, AccountService>();
         builder.Services.AddSingleton<IBalanceService, BalanceService>();
         builder.Services.AddSingleton<IAccountValuationService, AccountValuationService>();
+        builder.Services.AddSingleton<INetWorthQuery, NetWorthQuery>();
         builder.Services.AddSingleton<ILoanQuery, LoanQuery>();
         builder.Services.AddSingleton<ILoanCommandService, LoanCommandService>();
         builder.Services.AddSingleton<ITransactionCommandService, TransactionCommandService>();

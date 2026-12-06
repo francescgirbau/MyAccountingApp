@@ -216,3 +216,10 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Què**: `ToEurConverter` arrodoneix a 2 decimals cada conversió i `OwnShareEur` es converteix a part de `ValueEur` (no és `ValueEur × %`). Amb un 50 % i un import imparell les dues xifres poden no quadrar al cèntim.
 - **On**: `AccountValuationService.ToEurAsync`, `ToEurConverter.ToEurAsync`.
 - **Gravetat**: informativa; PAT-5 (suma de patrimoni) ha de decidir si suma `OwnShareEur` (recomanat, és el que s'ha convertit sense error acumulat).
+
+## La línia d'Inversions barreja dues regles de taxa de canvi (PAT-5)
+
+- **Què**: el valor de mercat de la línia d'Inversions del patrimoni ve de `PortfolioOverviewQuery`, que converteix amb l'última taxa en o abans del dia **sense límit de dies** (`ConversionRepository.GetLatestOnOrBefore`); el cost de les posicions sense preu (valorades al cost) es converteix amb `IToEurConverter` (taxa exacta o ≤ 5 dies, `ConversionNotAvailableException` més enllà). Amb taxes velles dues posicions en la mateixa moneda es poden valorar amb taxes diferents.
+- **On**: `PortfolioOverviewQuery.ToEur` i `NetWorthQuery.InvestmentsAsync`.
+- **Com reproduir-lo**: una posició en USD amb preu i una altra sense preu, amb l'última taxa USD de fa més de 5 dies: la primera es converteix, la segona surt «sense valor».
+- **Gravetat**: baixa; desapareix quan el ticket de Funds/Brokerage substitueixi la línia provisional.
