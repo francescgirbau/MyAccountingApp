@@ -1,0 +1,13 @@
+{
+  "transactions": [
+    {
+      "Id": "c0000000-0000-0000-0000-0000000000a1",
+      "Date": "2019-11-03T00:00:00",
+      "Description": "Compra antiga",
+      "Money": { "Amount": 55.25, "Currency": "EUR" },
+      "Category": 0
+    }
+  ],
+  "assetTransactions": [],
+  "optionTransactions": []
+}

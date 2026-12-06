@@ -13,20 +13,40 @@ namespace MyAccountingApp.Api.Tests;
 public class BackupEndpointsTests
 {
     [Fact]
-    public async Task Backup_ShouldExportJson()
+    public async Task Backup_ShouldRefuseToExport_WhenThereIsNoVault_AndNeverSendClearText()
     {
         // Arrange
         using ApiWebApplicationFactory factory = new ApiWebApplicationFactory();
         HttpClient client = factory.CreateClient();
+        factory.Services.GetRequiredService<ITransactionRepository>()
+            .AddOrUpdate(new Transaction(new DateTime(2024, 2, 12), "Descripció secreta", new Money(10m, "EUR"), TransactionCategory.EXPENSE));
+
+        // Act
+        HttpResponseMessage response = await client.GetAsync("/api/backup");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("vault unlocked", body);
+        Assert.DoesNotContain("secreta", body);
+        Assert.Null(response.Content.Headers.ContentDisposition);
+    }
+
+    [Fact]
+    public async Task Backup_ShouldExportTheBinFile_WithADatedName()
+    {
+        // Arrange
+        using ApiWebApplicationFactory factory = new ApiWebApplicationFactory();
+        HttpClient client = factory.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/setup", new { password = "testpassword123" });
 
         // Act
         HttpResponseMessage response = await client.GetAsync("/api/backup");
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
-        using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.True(document.RootElement.TryGetProperty("transactions", out _));
+        string? fileName = response.Content.Headers.ContentDisposition?.FileName;
+        Assert.Matches(@"^myaccounting-backup-\d{8}-\d{4}\.bin$", fileName);
     }
 
     [Fact]
@@ -44,6 +64,9 @@ public class BackupEndpointsTests
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Contains("Restored", document.RootElement.GetProperty("message").GetString());
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("loans").ValueKind);
+        Assert.Equal(JsonValueKind.Null, document.RootElement.GetProperty("previousCopy").ValueKind);
     }
 
     [Fact]
@@ -52,6 +75,7 @@ public class BackupEndpointsTests
         // Arrange
         using ApiWebApplicationFactory factory = new ApiWebApplicationFactory();
         HttpClient client = factory.CreateClient();
+        await client.PostAsJsonAsync("/api/auth/setup", new { password = "testpassword123" });
         IPortfolioRepository portfolio = factory.Services.GetRequiredService<IPortfolioRepository>();
         Transaction transaction = new Transaction(new DateTime(2024, 2, 12), "Compra fictícia", new Money(100m, "EUR"), TransactionCategory.INVESTMENT);
         portfolio.AddOrUpdate(new AssetTransaction(transaction, "FAKE", 2m, AssetTransactionType.Buy, "broker-fictici-2024.csv"));

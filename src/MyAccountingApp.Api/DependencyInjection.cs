@@ -192,6 +192,8 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IBalanceRepository>(
             new JsonBalanceRepository(Path.Combine(dataDirectory, "balances.json"), vaultService));
         builder.Services.AddSingleton<IBalanceCsvReader, BalanceCsvReader>();
+        builder.Services.AddSingleton(sp => new DataFilesSnapshot(dataDirectory, sp.GetRequiredService<IVaultService>()));
+        builder.Services.AddSingleton<IBackupService, BackupService>();
         builder.Services.AddSingleton<InteractiveBrokersImportService>(sp =>
         {
             ICsvParser csvParser = new InteractiveBrokersCsvParser();
