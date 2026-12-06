@@ -294,18 +294,22 @@ public sealed class AccountValuationServiceTests
     }
 
     [Fact]
-    public async Task ValueEur_OfAForeignCashAccount_UsesTheRateOfTheDayOfTheBalance()
+    public async Task ValueEur_OfAForeignCashAccount_UsesTheRateOfTheDayAsked()
     {
         Account usd = this.Add(AccountKind.Cash, currency: "USD", ownership: 50m);
         this.Entry(usd, new DateTime(2025, 2, 28), 1100m, origin: BalanceOrigin.Csv);
         this.Rates(new DateTime(2025, 2, 28), (Currencies.USD, 1.1m));
         this.Rates(new DateTime(2025, 6, 1), (Currencies.USD, 2m));
 
-        // The rate that counts is the one of 2025-02-28, the day of the balance, not the one of the day asked.
+        // The balance holds from 2025-02-28, but the rate that counts is the one of the day asked, 2025-06-01.
         AccountValuationDto valuation = await this.ValueAsync(usd, new DateTime(2025, 6, 1));
+        AccountValuationDto onTheDay = await this.ValueAsync(usd, new DateTime(2025, 2, 28));
 
-        // 1100 USD / 1.1 = 1000 EUR; the half of it, 550 USD / 1.1 = 500 EUR.
-        Assert.Equal((1100m, 550m, 1000m, 500m, null), (valuation.Value, valuation.OwnShare, valuation.ValueEur, valuation.OwnShareEur, valuation.EurReason));
+        // 1100 USD / 2 = 550 EUR; the half of it, 550 USD / 2 = 275 EUR.
+        Assert.Equal((1100m, 550m, 550m, 275m, null), (valuation.Value, valuation.OwnShare, valuation.ValueEur, valuation.OwnShareEur, valuation.EurReason));
+
+        // On the day of the balance the rate of that day: 1100 / 1.1 = 1000 EUR.
+        Assert.Equal(1000m, onTheDay.ValueEur);
     }
 
     [Fact]
@@ -313,7 +317,7 @@ public sealed class AccountValuationServiceTests
     {
         Account mortgage = this.Add(AccountKind.Liability, currency: "USD", ownership: 50m);
         this.Entry(mortgage, new DateTime(2026, 1, 1), 330000m);
-        this.Rates(new DateTime(2026, 1, 1), (Currencies.USD, 1.1m));
+        this.Rates(new DateTime(2026, 6, 1), (Currencies.USD, 1.1m));
 
         AccountValuationDto valuation = await this.ValueAsync(mortgage, new DateTime(2026, 6, 1));
 
@@ -322,16 +326,17 @@ public sealed class AccountValuationServiceTests
     }
 
     [Fact]
-    public async Task Crypto_IsTheLastQuantityUpToTheDay_ConvertedAtTheRateOfTheDayOfTheQuantity()
+    public async Task Crypto_IsTheLastQuantityUpToTheDay_ValuedAtThePriceOfTheDayAsked()
     {
         Account ledger = this.Add(AccountKind.Crypto, currency: "BTC");
         this.Entry(ledger, new DateTime(2025, 1, 1), 0.5m, note: "Ledger");
         this.Entry(ledger, new DateTime(2026, 1, 1), 0.75m, note: "Ledger + compra");
 
-        // 50000 EUR per BTC on 2025-01-01 (0.00002 BTC per EUR), 100000 EUR per BTC on 2026-01-01.
+        // BTC per EUR: 50000 EUR per BTC on 2025-01-01, 40000 on 2025-07-01, 50000 on 2026-01-01 and 100000 on 2026-06-01.
         this.Rates(new DateTime(2025, 1, 1), (Currencies.BTC, 0.00002m));
         this.Rates(new DateTime(2025, 7, 1), (Currencies.BTC, 0.000025m));
-        this.Rates(new DateTime(2026, 1, 1), (Currencies.BTC, 0.00001m));
+        this.Rates(new DateTime(2026, 1, 1), (Currencies.BTC, 0.00002m));
+        this.Rates(new DateTime(2026, 6, 1), (Currencies.BTC, 0.00001m));
 
         AccountValuationDto before = await this.ValueAsync(ledger, new DateTime(2024, 12, 31));
         AccountValuationDto first = await this.ValueAsync(ledger, new DateTime(2025, 7, 1));
@@ -339,10 +344,11 @@ public sealed class AccountValuationServiceTests
 
         Assert.Equal(("none", null, null, null), (before.Source, before.Value, before.ValueEur, before.EurReason));
 
-        // 0.5 BTC held on 2025-01-01: 0.5 / 0.00002 = 25000 EUR (not 20000, the rate of the day asked).
-        Assert.Equal(("BTC", 0.5m, new DateTime(2025, 1, 1), "checkpoint", 25000m, null), (first.Currency, first.Value, first.AsOf, first.Source, first.ValueEur, first.EurReason));
+        // 0.5 BTC typed in on 2025-01-01 and valued on 2025-07-01 at the price of 2025-07-01:
+        // 0.5 / 0.000025 = 20000 EUR (not 25000, the price of the day of the quantity).
+        Assert.Equal(("BTC", 0.5m, new DateTime(2025, 1, 1), "checkpoint", 20000m, null), (first.Currency, first.Value, first.AsOf, first.Source, first.ValueEur, first.EurReason));
 
-        // 0.75 BTC held on 2026-01-01: 0.75 / 0.00001 = 75000 EUR.
+        // 0.75 BTC typed in on 2026-01-01 and valued on 2026-06-01: 0.75 / 0.00001 = 75000 EUR (the day of the quantity gives 37500).
         Assert.Equal((0.75m, 0.75m, 75000m, 75000m), (second.Value, second.OwnShare, second.ValueEur, second.OwnShareEur));
     }
 
@@ -369,16 +375,16 @@ public sealed class AccountValuationServiceTests
     public async Task ValueEur_UsesTheRateUpToFiveDaysBefore_AndHasNoneBeyond()
     {
         Account wallet = this.Add(AccountKind.Crypto, currency: "ADA");
-        this.Entry(wallet, new DateTime(2025, 3, 6), 1000m);
-        this.Entry(wallet, new DateTime(2025, 4, 10), 2000m);
+        this.Entry(wallet, new DateTime(2025, 1, 1), 1000m);
         this.Rates(new DateTime(2025, 3, 1), (Currencies.ADA, 1.25m));
 
-        // 2025-03-06 is 5 days after the only rate: it is used. 2025-04-10 is 40 days after: it is not.
+        // The day asked, 2025-03-06, is 5 days after the only rate: it is used. 2025-04-10 is 40 days after: it is not.
+        // The rate of the quantity's own day does not matter.
         AccountValuationDto fiveDays = await this.ValueAsync(wallet, new DateTime(2025, 3, 6));
         AccountValuationDto tooOld = await this.ValueAsync(wallet, new DateTime(2025, 4, 10));
 
         Assert.Equal((800m, null), (fiveDays.ValueEur, fiveDays.EurReason));
-        Assert.Equal((2000m, null, null, "NoFxRate"), (tooOld.Value, tooOld.ValueEur, tooOld.OwnShareEur, tooOld.EurReason));
+        Assert.Equal((1000m, null, null, "NoFxRate"), (tooOld.Value, tooOld.ValueEur, tooOld.OwnShareEur, tooOld.EurReason));
     }
 
     [Fact]
@@ -409,7 +415,7 @@ public sealed class AccountValuationServiceTests
         Account ledger = this.Add(AccountKind.Crypto, currency: "BTC", ownership: 50m);
         this.Entry(ledger, new DateTime(2025, 1, 1), 0.5m, note: "Ledger");
         this.Entry(ledger, new DateTime(2026, 1, 1), 0.75m, note: "Ledger + compra");
-        this.Rates(new DateTime(2026, 1, 1), (Currencies.BTC, 0.00001m));
+        this.Rates(new DateTime(2026, 6, 1), (Currencies.BTC, 0.00001m));
 
         AccountValuesDto? values = await this.Service.GetValuesAsync(ledger.Id, new DateTime(2026, 6, 1));
 

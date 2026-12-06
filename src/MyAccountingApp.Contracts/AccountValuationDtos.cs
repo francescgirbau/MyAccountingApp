@@ -13,7 +13,7 @@ namespace MyAccountingApp.Contracts;
 /// <param name="OwnShare"><c>Value</c> times the ownership percent over 100, or null without a value.</param>
 /// <param name="Sign">+1 for assets, -1 for a liability.</param>
 /// <param name="Source"><c>checkpoint</c> (a balance or a value typed in), <c>loan</c> (the outstanding capital of a linked loan) or <c>none</c>.</param>
-/// <param name="ValueEur"><c>Value</c> in EUR at the rate of the day of the data (<c>AsOf</c>; the exact rate or the one up to 5 days before),
+/// <param name="ValueEur"><c>Value</c> in EUR at the rate of the day of the valuation (<c>Date</c>, not <c>AsOf</c>: the quantity or balance holds from its last entry, the price is that of the day; the exact rate or the one up to 5 days before),
 /// or null without a value or without a rate (see <c>EurReason</c>). Never a made-up 0.</param>
 /// <param name="OwnShareEur"><c>OwnShare</c> in EUR at that same rate, or null under the same conditions as <c>ValueEur</c>.</param>
 /// <param name="EurReason"><c>NoFxRate</c> when there is a value but no rate to convert it; null otherwise.</param>

@@ -97,7 +97,7 @@ public sealed class AccountValuationService : IAccountValuationService
 
         decimal value = found.Value.Value;
         decimal ownShare = value * account.OwnershipPercent / 100m;
-        (decimal? valueEur, decimal? ownShareEur, string? reason) = await this.ToEurAsync(account.Currency, value, ownShare, found.Value.AsOf, cancellationToken);
+        (decimal? valueEur, decimal? ownShareEur, string? reason) = await this.ToEurAsync(account.Currency, value, ownShare, day, cancellationToken);
         return new AccountValuationDto(
             account.Id,
             day,
@@ -113,17 +113,18 @@ public sealed class AccountValuationService : IAccountValuationService
     }
 
     /// <summary>
-    /// Converts at the rate of the day of the data, as the rest of the app does: the exact rate or the one up to five days before.
-    /// Without any, there is no EUR value and the reason says so.
+    /// Converts at the rate of the day of the valuation, not the day of the data behind it: the quantity or the balance holds
+    /// from its last entry, but the price and the exchange rate are those of the day asked. As the rest of the app does, it is
+    /// the exact rate or the one up to five days before. Without any, there is no EUR value and the reason says so.
     /// </summary>
     private async Task<(decimal? ValueEur, decimal? OwnShareEur, string? Reason)> ToEurAsync(
         string currency,
         decimal value,
         decimal ownShare,
-        DateTime dataDay,
+        DateTime day,
         CancellationToken cancellationToken)
     {
-        DateOnly rateDay = DateOnly.FromDateTime(dataDay);
+        DateOnly rateDay = DateOnly.FromDateTime(day);
         try
         {
             EurConversionDto whole = await this._toEur.ToEurAsync(new Money(value, currency), rateDay, cancellationToken);
