@@ -19,6 +19,7 @@
         <col style="width: 100px" />
         <col style="width: 80px" />
         <col style="width: 100px" />
+        <col style="width: 160px" />
         <col style="width: 140px" />
         <col style="width: 80px" />
     </ColGroup>
@@ -28,6 +29,7 @@
         <MudTh><MudTableSortLabel SortBy="new Func<TransactionDto, object>(t => t.Money.Amount)">Amount</MudTableSortLabel></MudTh>
         <MudTh>Curr.</MudTh>
         <MudTh><MudTableSortLabel SortBy="new Func<TransactionDto, object>(t => t.Category)">Category</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<TransactionDto, object>(t => t.AccountName ?? string.Empty)">Account</MudTableSortLabel></MudTh>
         <MudTh>Source</MudTh>
         <MudTh>Actions</MudTh>
     </HeaderContent>
@@ -64,6 +66,7 @@
                 </MudTooltip>
             }
         </MudTd>
+        <MudTd DataLabel="Account">@context.AccountName</MudTd>
         <MudTd DataLabel="Source">
             @if (!string.IsNullOrEmpty(context.Source))
             {

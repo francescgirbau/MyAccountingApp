@@ -184,6 +184,8 @@ public static class DependencyInjection
             new JsonLoanRepository(Path.Combine(dataDirectory, "loans.json"), vaultService));
         builder.Services.AddSingleton<ILoanMovementRepository>(
             new JsonLoanMovementRepository(Path.Combine(dataDirectory, "loan-movements.json"), vaultService));
+        builder.Services.AddSingleton<IAccountRepository>(
+            new JsonAccountRepository(Path.Combine(dataDirectory, "accounts.json"), vaultService));
         builder.Services.AddSingleton<InteractiveBrokersImportService>(sp =>
         {
             ICsvParser csvParser = new InteractiveBrokersCsvParser();
@@ -225,6 +227,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IAssetTransactionCommandService, AssetTransactionCommandService>();
         builder.Services.AddSingleton<IOptionTransactionCommandService, OptionTransactionCommandService>();
         builder.Services.AddSingleton<IOptionPositionService, OptionPositionService>();
+        builder.Services.AddSingleton<IAccountService, AccountService>();
         builder.Services.AddSingleton<ILoanQuery, LoanQuery>();
         builder.Services.AddSingleton<ILoanCommandService, LoanCommandService>();
         builder.Services.AddSingleton<ITransactionCommandService, TransactionCommandService>();

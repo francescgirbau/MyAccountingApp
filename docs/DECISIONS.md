@@ -5,6 +5,11 @@ Només el PO hi afegeix o en canvia entrades (via ticket). La més nova primer.
 
 | Data | Decisió | Motiu |
 |---|---|---|
+| 2026-12-06 | Comptes actuals: ABN AMRO, Revolut individual, MyInvestor (compte i fons), SelfBank (compte i Sigma), Cobas, IBKR, Degiro, Trade Republic, Ledger (BTC), Yoroi (ADA), Coinbase, pis (50%), hipoteca (50%), préstec del pare. Caixa d'Enginyers es va tancar el 2023. | Llista confirmada per Francesc. |
+| 2026-12-06 | El compte compartit de Revolut amb la Berta no forma part del patrimoni: l'enviament mensual des d'ABN AMRO és despesa de vida. | El compte es buida cada mes; el sobrant amortitza la hipoteca. |
+| 2026-12-06 | Pis: valor WOZ; hipoteca: capital pendent del jaaroverzicht. Tots dos al 50% i actualitzats a mà a principi de cada any. | Fonts oficials, una actualització anual. |
+| 2026-12-06 | Cada compte té saldo calculat (transaccions) i saldo real (columna de saldo del CSV o entrada manual); si no quadren, avís a Data Quality. | El patrimoni ha de ser fiable i dir quan no ho és. |
+| 2026-12-06 | Les importacions es faran cada mes o trimestre; alguns valors, cada any. Cada compte mostra la data de les seves dades. | Freqüència prevista per Francesc. |
 | 2026-12-05 | L'app existeix per mostrar el patrimoni de Francesc. Ordre: 1) fiabilitat (A5 + escriptures concurrents), 2) comptes, saldos i patrimoni actual, 3) evolució mensual des del 2021, 4) còpia de seguretat fora de l'ordinador, 5) importar l'històric 2015–2020. Per al patrimoni, el punt de partida són els saldos de cada compte a 2021-01-01. L'històric d'abans del 2021 (despeses, 2015–2020) es conserva i s'importarà més endavant; mai s'esborra cap transacció. | L'objectiu principal no està cobert: l'app no té comptes ni saldos. Abans del 2021 no hi havia inversions, però l'històric s'ha de preservar. |
 | 2026-12-05 | Una sessió de Code = un ticket = una branca = un PR. Bugs fora d'abast van a `docs/BACKLOG.md`. | Evitar cadenes de canvis no revisats. |
 | 2026-12-05 | Claude Code s'executa a Windows (pestanya Code de l'app, shell Git Bash). Sense WSL. | Un sol entorn. |

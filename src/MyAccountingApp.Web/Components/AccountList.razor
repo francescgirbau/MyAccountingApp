@@ -1,0 +1,71 @@
+@if (Accounts.Count == 0)
+{
+    <MudPaper Class="pa-8 text-center" Outlined="true">
+        <MudIcon Icon="@Icons.Material.Filled.AccountBalanceWallet" Size="Size.Large" Class="mud-text-secondary" />
+        <MudText Typo="Typo.h5" Class="mt-4">No accounts yet</MudText>
+        <MudText Typo="Typo.body2" Class="mb-4 mud-text-secondary">Define the places where your wealth is held, then assign your imported data to them.</MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="@(() => OnNew.InvokeAsync())">
+            New account
+        </MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudTable Items="@Accounts" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" Striped="true">
+        <ToolBarContent>
+            <MudText Typo="Typo.subtitle1">@Accounts.Count accounts</MudText>
+            <MudSpacer />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@(() => OnNew.InvokeAsync())">
+                New account
+            </MudButton>
+            <MudIconButton Icon="@Icons.Material.Filled.Refresh" OnClick="@(() => OnRefresh.InvokeAsync())" Size="Size.Small" aria-label="Refresh" />
+        </ToolBarContent>
+        <HeaderContent>
+            <MudTh><MudTableSortLabel SortBy="new Func<AccountDto, object>(a => a.Name)">Name</MudTableSortLabel></MudTh>
+            <MudTh>Institution</MudTh>
+            <MudTh>Kind</MudTh>
+            <MudTh>Curr.</MudTh>
+            <MudTh>Ownership</MudTh>
+            <MudTh>Opened</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Institution">@(context.Institution ?? "—")</MudTd>
+            <MudTd DataLabel="Kind">@context.Kind</MudTd>
+            <MudTd DataLabel="Curr.">@context.Currency</MudTd>
+            <MudTd DataLabel="Ownership">@context.OwnershipPercent.ToString("0.##")%</MudTd>
+            <MudTd DataLabel="Opened">@(context.OpenedOn?.ToString("yyyy-MM-dd") ?? "—")</MudTd>
+            <MudTd DataLabel="Status">
+                @if (context.ClosedOn is DateTime closedOn)
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Variant="Variant.Outlined">Closed @closedOn.ToString("yyyy-MM-dd")</MudChip>
+                }
+                else
+                {
+                    <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">Open</MudChip>
+                }
+            </MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit account"
+                               OnClick="@(() => OnEdit.InvokeAsync(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" aria-label="Close account"
+                               OnClick="@(() => OnClose.InvokeAsync(context))" Disabled="@context.ClosedOn.HasValue" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete account"
+                               OnClick="@(() => OnDelete.InvokeAsync(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<AccountDto> Accounts { get; set; } = new List<AccountDto>();
+    [Parameter] public EventCallback OnNew { get; set; }
+    [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public EventCallback<AccountDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<AccountDto> OnClose { get; set; }
+    [Parameter] public EventCallback<AccountDto> OnDelete { get; set; }
+}

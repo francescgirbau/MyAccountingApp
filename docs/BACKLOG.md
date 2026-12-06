@@ -2,6 +2,20 @@
 
 Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
+## La còpia de seguretat no inclou comptes, regles, préstecs ni moviments de préstec
+
+- **Què**: `GET /api/backup` només exporta transaccions, lots i opcions, i `POST /api/backup` només els restaura. `accounts.json` (comptes i regles, PAT-1), `loans.json` i `loan-movements.json` queden fora: restaurar una còpia no els recupera, i no estan coberts per la còpia fora de l'ordinador que es planeja.
+- **On**: `BackupEndpoints` (Api).
+- **Com reproduir-lo**: crear un compte i una regla, descarregar la còpia i comprovar que no hi apareixen.
+- **Gravetat**: mitjana (les regles es poden refer a mà, però triguen; els préstecs no es poden refer sense tornar-los a escriure).
+
+## Les files sense `Source` no es poden assignar a cap compte
+
+- **Què**: l'assignació a comptes (PAT-1) casa patrons sobre `Source`. Les transaccions creades a mà (sense fitxer d'origen) tenen `Source` nul i no apareixen a "Fonts sense compte" ni cap regla les cobreix: la columna Account queda buida. Els moviments de préstec mostren la font `Loan`, que sí es pot assignar amb una regla `Loan`.
+- **On**: `AccountService.GetUnassignedSources` i `SourceRule.Matches` (Application, Domain).
+- **Com reproduir-lo**: crear una transacció des de la pàgina Transactions i mirar la columna Account.
+- **Gravetat**: baixa ara; el PO ha de decidir si les files manuals van a un compte (potser un camp `AccountId` explícit) abans del càlcul de saldos (PAT-2).
+
 ## Robustesa de la cua de pendents — resolta (REL-6)
 
 - **Què era**: tres defectes de `pending_conversions.json` i del seu processament: items en `Processing` per sempre si el vault es bloquejava o l'API s'aturava a mitja passada; encuar i marcar estats alhora podia perdre, duplicar o revertir un item; una data amb els intents esgotats (`Failed`) no es tornava a demanar mai. Confirmat amb tests i corregit a REL-6.

@@ -1,0 +1,235 @@
+@page "/accounts"
+@inject HttpClient Http
+@inject ISnackbar Snackbar
+
+<PageTitle>Accounts</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">Accounts</MudText>
+
+@if (_loading)
+{
+    <MudProgressCircular Indeterminate="true" />
+}
+else
+{
+    <AccountList Accounts="@_accounts"
+                 OnNew="@OpenNewDialog"
+                 OnRefresh="@LoadDataAsync"
+                 OnEdit="@OpenEditDialog"
+                 OnClose="@CloseAccountAsync"
+                 OnDelete="@OpenDeleteDialog" />
+
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Rules</MudText>
+    <AccountRuleList Rules="@_rules" Accounts="@_accounts" OnDelete="@DeleteRuleAsync" />
+
+    <MudText Typo="Typo.h5" Class="mt-8 mb-2">Sources without an account</MudText>
+    <AccountUnassignedSources Sources="@_sources" CanAssign="@(_accounts.Count > 0)" OnAssign="@OpenAssignDialog" />
+}
+
+<AccountFormDialog @bind-Visible="_showFormDialog" Account="@_editTarget" OnSubmit="@SaveAccountAsync" />
+
+<AccountDeleteDialog @bind-Visible="_showDeleteDialog" Target="@_deleteTarget" OnConfirm="@DeleteAccountAsync" />
+
+<AccountAssignDialog @bind-Visible="_showAssignDialog" Source="@_assignTarget" Accounts="@_accounts" OnSubmit="@CreateRuleAsync" />
+
+@code {
+    private List<AccountDto> _accounts = new();
+    private List<SourceRuleDto> _rules = new();
+    private List<UnassignedSourceDto> _sources = new();
+    private bool _loading = true;
+
+    private bool _showFormDialog;
+    private bool _showDeleteDialog;
+    private bool _showAssignDialog;
+
+    private AccountDto? _editTarget;
+    private AccountDeleteTarget? _deleteTarget;
+    private UnassignedSourceDto? _assignTarget;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _loading = true;
+        try
+        {
+            _accounts = await Http.GetFromJsonAsync<List<AccountDto>>("/api/accounts") ?? new();
+            _rules = await Http.GetFromJsonAsync<List<SourceRuleDto>>("/api/accounts/rules") ?? new();
+            _sources = await Http.GetFromJsonAsync<List<UnassignedSourceDto>>("/api/accounts/unassigned-sources") ?? new();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading accounts: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void OpenNewDialog()
+    {
+        _editTarget = null;
+        _showFormDialog = true;
+    }
+
+    private void OpenEditDialog(AccountDto account)
+    {
+        _editTarget = account;
+        _showFormDialog = true;
+    }
+
+    private async Task SaveAccountAsync(AccountFormValue value)
+    {
+        var payload = new
+        {
+            name = value.Name.Trim(),
+            institution = string.IsNullOrWhiteSpace(value.Institution) ? null : value.Institution.Trim(),
+            kind = value.Kind,
+            currency = value.Currency.Trim(),
+            ownershipPercent = value.OwnershipPercent,
+            openedOn = value.OpenedOn,
+            closedOn = value.ClosedOn,
+            notes = string.IsNullOrWhiteSpace(value.Notes) ? null : value.Notes.Trim(),
+        };
+
+        try
+        {
+            HttpResponseMessage response = value.Id is Guid id
+                ? await Http.PutAsJsonAsync($"/api/accounts/{id}", payload)
+                : await Http.PostAsJsonAsync("/api/accounts", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add(value.Id is null ? "Account created" : "Account updated", Severity.Success);
+                _showFormDialog = false;
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to save account: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error saving account: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task CloseAccountAsync(AccountDto account)
+    {
+        // Closing sets the closing day to today, but never before the account was opened.
+        DateTime today = DateTime.Today;
+        DateTime closedOn = account.OpenedOn.HasValue && account.OpenedOn.Value.Date > today ? account.OpenedOn.Value.Date : today;
+        var payload = new
+        {
+            name = account.Name,
+            institution = account.Institution,
+            kind = account.Kind,
+            currency = account.Currency,
+            ownershipPercent = account.OwnershipPercent,
+            openedOn = account.OpenedOn,
+            closedOn,
+            notes = account.Notes,
+        };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"/api/accounts/{account.Id}", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Account closed", Severity.Success);
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to close account: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error closing account: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenDeleteDialog(AccountDto account)
+    {
+        _deleteTarget = new AccountDeleteTarget(account, _rules.Count(r => r.AccountId == account.Id));
+        _showDeleteDialog = true;
+    }
+
+    private async Task DeleteAccountAsync(AccountDto account)
+    {
+        try
+        {
+            HttpResponseMessage response = await Http.DeleteAsync($"/api/accounts/{account.Id}");
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Account deleted", Severity.Success);
+                _showDeleteDialog = false;
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to delete account: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting account: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenAssignDialog(UnassignedSourceDto source)
+    {
+        _assignTarget = source;
+        _showAssignDialog = true;
+    }
+
+    private async Task CreateRuleAsync(AccountAssignValue value)
+    {
+        var payload = new { pattern = value.Pattern.Trim(), accountId = value.AccountId };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PostAsJsonAsync("/api/accounts/rules", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Rule created", Severity.Success);
+                _showAssignDialog = false;
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to create rule: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error creating rule: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task DeleteRuleAsync(SourceRuleDto rule)
+    {
+        try
+        {
+            HttpResponseMessage response = await Http.DeleteAsync($"/api/accounts/rules/{rule.Id}");
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Rule deleted", Severity.Success);
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to delete rule: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error deleting rule: {ex.Message}", Severity.Error);
+        }
+    }
+}

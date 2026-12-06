@@ -1,0 +1,38 @@
+<MudTable Items="@Sources" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" Striped="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@Sources.Count sources without an account</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortBy="new Func<UnassignedSourceDto, object>(s => s.Source)">Source</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<UnassignedSourceDto, object>(s => s.RowCount)">Rows</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<UnassignedSourceDto, object>(s => s.FirstDate)">First</MudTableSortLabel></MudTh>
+        <MudTh><MudTableSortLabel SortBy="new Func<UnassignedSourceDto, object>(s => s.LastDate)">Last</MudTableSortLabel></MudTh>
+        <MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Source">@context.Source</MudTd>
+        <MudTd DataLabel="Rows">@context.RowCount</MudTd>
+        <MudTd DataLabel="First">@context.FirstDate.ToString("yyyy-MM-dd")</MudTd>
+        <MudTd DataLabel="Last">@context.LastDate.ToString("yyyy-MM-dd")</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" Disabled="@(!CanAssign)"
+                       OnClick="@(() => OnAssign.InvokeAsync(context))">
+                Assign
+            </MudButton>
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2" Class="pa-4">Every source of your data belongs to an account.</MudText>
+    </NoRecordsContent>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="@(new int[]{25, 50, 100})" />
+    </PagerContent>
+</MudTable>
+
+@code {
+    [Parameter] public IReadOnlyList<UnassignedSourceDto> Sources { get; set; } = new List<UnassignedSourceDto>();
+
+    /// <summary>Whether there is an account to assign to; with none, the buttons are disabled.</summary>
+    [Parameter] public bool CanAssign { get; set; }
+    [Parameter] public EventCallback<UnassignedSourceDto> OnAssign { get; set; }
+}

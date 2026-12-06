@@ -1,0 +1,65 @@
+<MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
+    <TitleContent>
+        <MudText Typo="Typo.h6">Assign source to an account</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">Source: <strong>@Source?.Source</strong> (@Source?.RowCount rows)</MudText>
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_pattern" Label="Pattern" Variant="Variant.Outlined"
+                              HelperText="* stands for any text, ? for one character; case is ignored. E.g. ABN_*.csv covers every file of that account." />
+            </MudItem>
+            <MudItem xs="12">
+                <MudSelect T="Guid" @bind-Value="_accountId" Label="Account" Variant="Variant.Outlined" FullWidth="true">
+                    @foreach (AccountDto account in Accounts)
+                    {
+                        <MudSelectItem T="Guid" Value="@account.Id">@account.Name</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" OnClick="@(() => SetVisibleAsync(false))">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@IsInvalid()" OnClick="@SubmitAsync">Create rule</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public UnassignedSourceDto? Source { get; set; }
+    [Parameter] public IReadOnlyList<AccountDto> Accounts { get; set; } = new List<AccountDto>();
+    [Parameter] public EventCallback<AccountAssignValue> OnSubmit { get; set; }
+
+    private string _pattern = string.Empty;
+    private Guid _accountId;
+    private bool _snapshotted;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_snapshotted)
+        {
+            _pattern = Source?.Source ?? string.Empty;
+            _accountId = Accounts.Count > 0 ? Accounts[0].Id : Guid.Empty;
+            _snapshotted = true;
+        }
+        else if (!Visible)
+        {
+            _snapshotted = false;
+        }
+    }
+
+    private bool IsInvalid() => string.IsNullOrWhiteSpace(_pattern) || _accountId == Guid.Empty;
+
+    private async Task SubmitAsync() =>
+        await OnSubmit.InvokeAsync(new AccountAssignValue(Source?.Source ?? string.Empty, _pattern, _accountId));
+
+    private async Task SetVisibleAsync(bool value)
+    {
+        Visible = value;
+        await VisibleChanged.InvokeAsync(value);
+    }
+}

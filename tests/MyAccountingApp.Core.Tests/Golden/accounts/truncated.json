@@ -1,0 +1,6 @@
+{
+  "Accounts": [
+    { "Id": "73000000-0000-0000-0000-000000000001", "Name": "Compte tallat", "Kind": "Cash", "Currency": "EUR" }
+  ],
+  "Rules": [
+    { "Id": "73100000-0000-0000-0000-000000000001", "Pattern": "TALL

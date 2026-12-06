@@ -1,0 +1,98 @@
+<MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(Account is null ? "New account" : "Edit account")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="_institution" Label="Institution (optional)" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" @bind-Value="_kind" Label="Kind" Variant="Variant.Outlined" FullWidth="true">
+                    @foreach (string kind in AccountKinds.All)
+                    {
+                        <MudSelectItem T="string" Value="@kind">@kind</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField T="string" @bind-Value="_currency" Label="Main currency" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudNumericField T="decimal" @bind-Value="_ownershipPercent" Label="Ownership %" Variant="Variant.Outlined" Min="@(0.01m)" Max="@(100m)" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudDatePicker @bind-Date="_openedOn" Label="Opened on (optional)" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudDatePicker @bind-Date="_closedOn" Label="Closed on (optional)" Variant="Variant.Outlined" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_notes" Label="Notes (optional)" Variant="Variant.Outlined" Lines="2" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Error" OnClick="@(() => SetVisibleAsync(false))">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@IsInvalid()" OnClick="@SubmitAsync">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>The account to edit, or null to create a new one.</summary>
+    [Parameter] public AccountDto? Account { get; set; }
+    [Parameter] public EventCallback<AccountFormValue> OnSubmit { get; set; }
+
+    private string _name = string.Empty;
+    private string _institution = string.Empty;
+    private string _kind = "Cash";
+    private string _currency = "EUR";
+    private decimal _ownershipPercent = 100m;
+    private DateTime? _openedOn;
+    private DateTime? _closedOn;
+    private string _notes = string.Empty;
+    private bool _snapshotted;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_snapshotted)
+        {
+            _name = Account?.Name ?? string.Empty;
+            _institution = Account?.Institution ?? string.Empty;
+            _kind = Account?.Kind ?? "Cash";
+            _currency = Account?.Currency ?? "EUR";
+            _ownershipPercent = Account?.OwnershipPercent ?? 100m;
+            _openedOn = Account?.OpenedOn;
+            _closedOn = Account?.ClosedOn;
+            _notes = Account?.Notes ?? string.Empty;
+            _snapshotted = true;
+        }
+        else if (!Visible)
+        {
+            _snapshotted = false;
+        }
+    }
+
+    private bool IsInvalid() =>
+        string.IsNullOrWhiteSpace(_name) ||
+        string.IsNullOrWhiteSpace(_currency) ||
+        _currency.Trim().Length != 3 ||
+        _ownershipPercent <= 0 ||
+        _ownershipPercent > 100 ||
+        (_openedOn.HasValue && _closedOn.HasValue && _closedOn.Value.Date < _openedOn.Value.Date);
+
+    private async Task SubmitAsync() =>
+        await OnSubmit.InvokeAsync(new AccountFormValue(Account?.Id, _name, _institution, _kind, _currency, _ownershipPercent, _openedOn, _closedOn, _notes));
+
+    private async Task SetVisibleAsync(bool value)
+    {
+        Visible = value;
+        await VisibleChanged.InvokeAsync(value);
+    }
+}
