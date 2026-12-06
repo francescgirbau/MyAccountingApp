@@ -1,6 +1,7 @@
 @page "/import"
 @inject HttpClient Http
 @inject ISnackbar Snackbar
+@inject IJSRuntime JS
 
 <PageTitle>Import</PageTitle>
 
@@ -130,7 +131,7 @@
 
 @if (_preview is not null || _rawPreview is not null || _balancesPreview is not null)
 {
-    <MudPaper Class="pa-4 mb-4" Outlined="true">
+    <MudPaper Class="pa-4 mb-4" Outlined="true" id="@ImportPreviewMessage.PanelId">
         <MudText Typo="Typo.h5" GutterBottom="true">Preview — nothing imported yet</MudText>
         <MudAlert Severity="Severity.Info" Class="mb-4">
             Review the result below before saving. Nothing has been written yet:
@@ -226,6 +227,18 @@
     private string _pendingFailMessage = "";
     private bool _pendingIsRaw;
     private bool _pendingIsBalances;
+
+    // The preview shows up below every import card: once it is rendered, bring it into view.
+    private bool _scrollToPreview;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_scrollToPreview && (_preview is not null || _rawPreview is not null || _balancesPreview is not null))
+        {
+            _scrollToPreview = false;
+            await JS.InvokeVoidAsync("scrollToElement", ImportPreviewMessage.PanelId);
+        }
+    }
 
     private void OnFileSelected(InputFileChangeEventArgs args)
     {
@@ -334,7 +347,8 @@
             _pendingFailMessage = failMessage;
             _pendingIsRaw = false;
             _pendingIsBalances = false;
-            Snackbar.Add($"{label} preview ready — nothing imported yet.", Severity.Info);
+            Snackbar.Add(ImportPreviewMessage.Ready(label), Severity.Info);
+            _scrollToPreview = true;
         }
         catch (Exception ex)
         {
@@ -401,7 +415,8 @@
             _pendingFailMessage = "Balances import failed";
             _pendingIsRaw = false;
             _pendingIsBalances = true;
-            Snackbar.Add("Balances preview ready — nothing saved yet.", Severity.Info);
+            Snackbar.Add(ImportPreviewMessage.Ready("Balances", "saved"), Severity.Info);
+            _scrollToPreview = true;
         }
         catch (Exception ex)
         {
@@ -435,7 +450,8 @@
             _pendingFailMessage = "Raw CSV import failed";
             _pendingIsRaw = true;
             _pendingIsBalances = false;
-            Snackbar.Add("Raw CSV preview ready — nothing imported yet.", Severity.Info);
+            Snackbar.Add(ImportPreviewMessage.Ready("Raw CSV"), Severity.Info);
+            _scrollToPreview = true;
         }
         catch (Exception ex)
         {

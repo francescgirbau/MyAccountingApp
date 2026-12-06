@@ -79,6 +79,18 @@ public static class AccountEndpoints
             }
         });
 
+        app.MapPut($"{prefix}/rules/order", (ReorderRulesRequest request, IAccountService accounts) =>
+        {
+            try
+            {
+                return Results.Ok(accounts.ReorderRules(request?.RuleIds ?? Array.Empty<Guid>()));
+            }
+            catch (ArgumentException ex)
+            {
+                return Results.BadRequest(new { message = ex.Message });
+            }
+        });
+
         app.MapDelete($"{prefix}/rules/{{id:guid}}", (Guid id, IAccountService accounts) =>
             accounts.DeleteRule(id) ? Results.NoContent() : Results.NotFound(new { id, message = "Rule not found" }));
 

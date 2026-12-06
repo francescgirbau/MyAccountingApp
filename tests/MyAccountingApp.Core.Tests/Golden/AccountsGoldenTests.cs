@@ -80,6 +80,30 @@ public class AccountsGoldenTests : GoldenTestBase
     }
 
     [Fact]
+    public void FilesWrittenBeforeRulesCouldBeReordered_KeepTheOrderTheyHave_AndStoreAnyNewOrder()
+    {
+        // The order of the rules is the order of the "Rules" array: there is no explicit position to migrate.
+        string path = this.CopySample("accounts", "current.json", "accounts.json");
+        JsonAccountRepository repository = new(path);
+        Assert.Equal(
+            new[] { Guid.Parse("71000000-0000-0000-0000-000000000001"), Guid.Parse("71000000-0000-0000-0000-000000000002") },
+            repository.Get().Rules.Select(r => r.Id));
+
+        repository.Modify(book =>
+        {
+            SourceRule moved = book.Rules[1];
+            book.Rules.Remove(moved);
+            book.Rules.Insert(0, moved);
+            return true;
+        });
+
+        AccountBook reloaded = new JsonAccountRepository(path).Get();
+        AssertRule(reloaded.Rules[0], "71000000-0000-0000-0000-000000000002", "Account (?).csv", "70000000-0000-0000-0000-000000000003");
+        AssertRule(reloaded.Rules[1], "71000000-0000-0000-0000-000000000001", "FICTICI_*.csv", "70000000-0000-0000-0000-000000000001");
+        Assert.Equal(3, reloaded.Accounts.Count);
+    }
+
+    [Fact]
     public void Saved_StoresTheKindAsText()
     {
         string path = this.CopySample("accounts", "current.json", "accounts.json");

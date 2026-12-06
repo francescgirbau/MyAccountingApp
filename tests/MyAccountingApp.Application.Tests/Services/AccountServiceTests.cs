@@ -174,6 +174,38 @@ public class AccountServiceTests
     }
 
     [Fact]
+    public void ReorderRules_ChangesWhichRuleWins_AndKeepsEverythingElse()
+    {
+        AccountDto abn = this.Service.CreateAccount(Request("ABN AMRO corrent"));
+        AccountDto revolut = this.Service.CreateAccount(Request("Revolut", "Cash"));
+        SourceRuleDto wide = this.Service.CreateRule(new SaveSourceRuleRequest("ABN_*.csv", abn.Id));
+        SourceRuleDto narrow = this.Service.CreateRule(new SaveSourceRuleRequest("ABN_2024.csv", revolut.Id));
+        Assert.Equal("ABN AMRO corrent", this.Service.GetAssignment().Find("ABN_2024.csv")?.Name);
+
+        IReadOnlyList<SourceRuleDto> reordered = this.Service.ReorderRules(new[] { narrow.Id, wide.Id });
+
+        Assert.Equal(new[] { narrow, wide }, reordered);
+        Assert.Equal(new[] { narrow, wide }, this.Service.GetRules());
+        Assert.Equal("Revolut", this.Service.GetAssignment().Find("ABN_2024.csv")?.Name);
+        Assert.Equal("ABN AMRO corrent", this.Service.GetAssignment().Find("ABN_2023.csv")?.Name);
+    }
+
+    [Fact]
+    public void ReorderRules_Throws_AndKeepsTheOrder_WhenTheListIsNotEveryRuleOnce()
+    {
+        AccountDto account = this.Service.CreateAccount(Request());
+        SourceRuleDto first = this.Service.CreateRule(new SaveSourceRuleRequest("A*", account.Id));
+        SourceRuleDto second = this.Service.CreateRule(new SaveSourceRuleRequest("B*", account.Id));
+
+        Assert.Throws<ArgumentException>(() => this.Service.ReorderRules(new[] { second.Id }));
+        Assert.Throws<ArgumentException>(() => this.Service.ReorderRules(new[] { second.Id, second.Id }));
+        Assert.Throws<ArgumentException>(() => this.Service.ReorderRules(new[] { second.Id, first.Id, Guid.NewGuid() }));
+        Assert.Throws<ArgumentException>(() => this.Service.ReorderRules(new[] { second.Id, Guid.NewGuid() }));
+
+        Assert.Equal(new[] { first.Id, second.Id }, this.Service.GetRules().Select(r => r.Id));
+    }
+
+    [Fact]
     public void UpdateRule_Throws_AndKeepsTheRule_WhenThePatternIsEmpty()
     {
         AccountDto account = this.Service.CreateAccount(Request());

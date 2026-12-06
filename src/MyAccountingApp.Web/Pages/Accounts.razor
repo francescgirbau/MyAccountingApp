@@ -37,7 +37,7 @@ else
     }
 
     <MudText Typo="Typo.h5" Class="mt-8 mb-2">Rules</MudText>
-    <AccountRuleList Rules="@_rules" Accounts="@_accounts" OnDelete="@DeleteRuleAsync" />
+    <AccountRuleList Rules="@_rules" Accounts="@_accounts" OnDelete="@DeleteRuleAsync" OnEdit="@OpenEditRuleDialog" OnMove="@MoveRuleAsync" />
 
     <MudText Typo="Typo.h5" Class="mt-8 mb-2">Sources without an account</MudText>
     <AccountUnassignedSources Sources="@_sources" CanAssign="@(_accounts.Count > 0)" OnAssign="@OpenAssignDialog" />
@@ -48,6 +48,8 @@ else
 <AccountDeleteDialog @bind-Visible="_showDeleteDialog" Target="@_deleteTarget" OnConfirm="@DeleteAccountAsync" />
 
 <AccountAssignDialog @bind-Visible="_showAssignDialog" Source="@_assignTarget" Accounts="@_accounts" OnSubmit="@CreateRuleAsync" />
+
+<AccountRuleEditDialog @bind-Visible="_showRuleEditDialog" Rule="@_ruleEditTarget" Accounts="@_accounts" OnSubmit="@SaveRuleAsync" />
 
 <AccountBalanceDialog @bind-Visible="_showBalanceDialog" Checkpoint="@_balanceEditTarget" DefaultCurrency="@(_balanceAccount?.Currency ?? "EUR")" OnSubmit="@SaveBalanceAsync" />
 
@@ -68,6 +70,7 @@ else
     private bool _showFormDialog;
     private bool _showDeleteDialog;
     private bool _showAssignDialog;
+    private bool _showRuleEditDialog;
 
     private bool _showBalanceDialog;
     private bool _showBalanceDeleteDialog;
@@ -88,6 +91,7 @@ else
     private AccountDto? _editTarget;
     private AccountDeleteTarget? _deleteTarget;
     private UnassignedSourceDto? _assignTarget;
+    private SourceRuleDto? _ruleEditTarget;
 
     protected override async Task OnInitializedAsync()
     {
@@ -255,6 +259,59 @@ else
         catch (Exception ex)
         {
             Snackbar.Add($"Error creating rule: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OpenEditRuleDialog(SourceRuleDto rule)
+    {
+        _ruleEditTarget = rule;
+        _showRuleEditDialog = true;
+    }
+
+    private async Task SaveRuleAsync(AccountRuleEditValue value)
+    {
+        var payload = new { pattern = value.Pattern.Trim(), accountId = value.AccountId };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"/api/accounts/rules/{value.RuleId}", payload);
+            if (response.IsSuccessStatusCode)
+            {
+                Snackbar.Add("Rule updated", Severity.Success);
+                _showRuleEditDialog = false;
+                await LoadDataAsync();
+            }
+            else
+            {
+                Snackbar.Add($"Failed to update rule: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error updating rule: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private async Task MoveRuleAsync(AccountRuleMove move)
+    {
+        IReadOnlyList<Guid> order = RuleOrder.Move(_rules.Select(r => r.Id).ToList(), move.RuleId, move.Offset);
+
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync("/api/accounts/rules/order", new { ruleIds = order });
+            if (response.IsSuccessStatusCode)
+            {
+                _rules = await response.Content.ReadFromJsonAsync<List<SourceRuleDto>>() ?? _rules;
+            }
+            else
+            {
+                Snackbar.Add($"Failed to reorder rules: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+                await LoadDataAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error reordering rules: {ex.Message}", Severity.Error);
         }
     }
 

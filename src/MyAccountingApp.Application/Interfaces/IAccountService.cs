@@ -49,6 +49,12 @@ public interface IAccountService
     /// <exception cref="ArgumentException">The pattern is empty or the account does not exist.</exception>
     SourceRuleDto? UpdateRule(Guid id, SaveSourceRuleRequest request);
 
+    /// <summary>Changes the order of precedence of the rules; nothing else about them changes.</summary>
+    /// <param name="ruleIds">Every existing rule exactly once, in the new order.</param>
+    /// <returns>The rules in the new order.</returns>
+    /// <exception cref="ArgumentException">The list repeats a rule, names one that does not exist or leaves one out.</exception>
+    IReadOnlyList<SourceRuleDto> ReorderRules(IReadOnlyList<Guid> ruleIds);
+
     /// <summary>Deletes a rule; the data it assigned becomes unassigned.</summary>
     /// <param name="id">The rule.</param>
     /// <returns>True when deleted, false when it does not exist.</returns>
