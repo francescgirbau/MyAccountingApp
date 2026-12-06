@@ -21,7 +21,7 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
     private static readonly string[] RepositoryNames =
     {
         "transactions", "portfolio", "options", "loans", "loan-movements",
-        "conversions", "pending_conversions", "api_quota", "market_quotes", "accounts",
+        "conversions", "pending_conversions", "api_quota", "market_quotes", "accounts", "balances",
     };
 
     public static TheoryData<string> Repositories => new(RepositoryNames);
@@ -440,6 +440,15 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
                     () => Run(() => accounts.Modify(book => Store(book, account))),
                     () => Run(() => accounts.Initialize(new AccountBook())),
                 };
+            case "balances":
+                JsonBalanceRepository balances = new(path, vault);
+                BalanceCheckpoint checkpoint = new(Guid.NewGuid(), Guid.NewGuid(), day, 1m, "EUR", BalanceOrigin.Manual);
+                return new Func<object?>[]
+                {
+                    () => balances.GetAll(),
+                    () => Run(() => balances.Modify(all => Store(all, checkpoint))),
+                    () => Run(() => balances.Initialize(Array.Empty<BalanceCheckpoint>())),
+                };
             case "api_quota":
                 JsonApiQuotaRepository quotas = new(path, vaultService: vault);
                 ApiUsageQuota quota = new("fake", new DateOnly(2024, 1, 1), new DateOnly(2024, 1, 31), 0, 100, 10, day);
@@ -460,6 +469,12 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
             default:
                 throw new ArgumentOutOfRangeException(nameof(repository), repository, "Unknown repository.");
         }
+    }
+
+    private static bool Store(List<BalanceCheckpoint> all, BalanceCheckpoint checkpoint)
+    {
+        all.Add(checkpoint);
+        return true;
     }
 
     private static bool Store(AccountBook book, Account account)

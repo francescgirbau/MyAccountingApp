@@ -1,6 +1,7 @@
 using MyAccountingApp.Application.Interfaces;
 using MyAccountingApp.Application.Services;
 using MyAccountingApp.Contracts;
+using MyAccountingApp.Core.Imports.Common;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
 using MyAccountingApp.Domain.Interfaces;
@@ -17,7 +18,7 @@ public class ValidationQueryTests
         FakeTxRepo txRepo = new();
         FakePfRepo pfRepo = new();
         TransactionValidator validator = new();
-        ValidationQuery query = new(txRepo, pfRepo, validator, new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, validator, new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -50,7 +51,7 @@ public class ValidationQueryTests
         pfRepo.AddOrUpdate(assetTx);
 
         TransactionValidator validator = new();
-        ValidationQuery query = new(txRepo, pfRepo, validator, new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, validator, new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -73,7 +74,7 @@ public class ValidationQueryTests
             "AAPL",
             15,
             AssetTransactionType.Sell));
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -88,7 +89,7 @@ public class ValidationQueryTests
         FakeTxRepo txRepo = new();
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), new DateTime(2025, 1, 10), "Transfer to bank", new Money(500m, "EUR"), TransactionCategory.TRANSFER));
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -104,7 +105,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), date, "Transfer to bank", new Money(500m, "EUR"), TransactionCategory.TRANSFER));
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), date.AddDays(1), "Top-up from bank", new Money(500m, "EUR"), TransactionCategory.DEPOSIT));
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -119,7 +120,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), date, "Transfer A", new Money(500m, "EUR"), TransactionCategory.TRANSFER));
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), date.AddDays(1), "Transfer B", new Money(500m, "EUR"), TransactionCategory.TRANSFER));
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -134,7 +135,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(tx);
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), tx.Date, tx.Description, tx.Money, tx.Category));
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -149,7 +150,7 @@ public class ValidationQueryTests
         FakeTxRepo txRepo = new();
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), new DateTime(2025, 1, 10), "Buy in USD", new Money(100m, "USD"), TransactionCategory.EXPENSE));
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -165,7 +166,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(new Transaction(Guid.NewGuid(), date, "Buy in USD", new Money(100m, "USD"), TransactionCategory.EXPENSE));
         FakePfRepo pfRepo = new();
         Conversion conversion = new(date, Currencies.EUR, new Dictionary<Currencies, decimal> { { Currencies.USD, 1.08m } });
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(conversion), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(conversion), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -181,7 +182,7 @@ public class ValidationQueryTests
         FakePfRepo pfRepo = new();
         FakeConversionRepository conversionRepo = new();
         conversionRepo.Initialize(new[] { new Conversion(new DateTime(2025, 1, 9), Currencies.EUR, new Dictionary<Currencies, decimal> { { Currencies.USD, 1.08m } }) });
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), conversionRepo, new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), conversionRepo, new FakeMarketPriceService(), NoBalances());
 
         // Act
         ValidationResult result = query.ValidateAll();
@@ -199,7 +200,7 @@ public class ValidationQueryTests
         FakePfRepo pfRepo = new();
         FakeConversionRepository conversionRepo = new();
         conversionRepo.Initialize(new[] { new Conversion(new DateTime(2025, 1, 3), Currencies.EUR, new Dictionary<Currencies, decimal> { { Currencies.USD, 1.08m } }) });
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), conversionRepo, new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), conversionRepo, new FakeMarketPriceService(), NoBalances());
 
         // Act
         ValidationResult result = query.ValidateAll();
@@ -218,7 +219,7 @@ public class ValidationQueryTests
             "UNKN",
             5,
             AssetTransactionType.Buy));
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -238,7 +239,7 @@ public class ValidationQueryTests
             5,
             AssetTransactionType.Buy));
         FakeMarketPriceService priceService = new(new Dictionary<string, Money> { { "AAPL", new Money(150.25m, "USD") } }, new HashSet<string> { "AAPL" });
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), priceService);
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), priceService, NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -259,7 +260,7 @@ public class ValidationQueryTests
             "AAPL",
             5,
             AssetTransactionType.Buy));
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -275,7 +276,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(first);
         txRepo.AddOrUpdate(second);
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -294,7 +295,7 @@ public class ValidationQueryTests
         Transaction transfer = new(Guid.NewGuid(), new DateTime(2025, 1, 10), "Transfer to bank", new Money(500m, "EUR"), TransactionCategory.TRANSFER);
         txRepo.AddOrUpdate(transfer);
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -315,7 +316,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(first);
         txRepo.AddOrUpdate(second);
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -336,7 +337,7 @@ public class ValidationQueryTests
         Transaction sellTx = new(Guid.NewGuid(), new DateTime(2024, 6, 1), "Sell AAPL", new Money(1500m, "USD"), TransactionCategory.INCOME);
         pfRepo.AddOrUpdate(new AssetTransaction(buyTx, "AAPL", 10, AssetTransactionType.Buy));
         pfRepo.AddOrUpdate(new AssetTransaction(sellTx, "AAPL", 15, AssetTransactionType.Sell));
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -356,7 +357,7 @@ public class ValidationQueryTests
         Transaction tx = new(Guid.NewGuid(), DateTime.UtcNow.AddDays(10), "Future purchase", new Money(100m, "EUR"), TransactionCategory.EXPENSE);
         txRepo.AddOrUpdate(tx);
         FakePfRepo pfRepo = new();
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -377,7 +378,7 @@ public class ValidationQueryTests
             "UNKN",
             5,
             AssetTransactionType.Buy));
-        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, pfRepo, new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -400,7 +401,7 @@ public class ValidationQueryTests
         inLeg.SetFxPair(pairId, FxLeg.In, 1.1121m);
         txRepo.AddOrUpdate(outLeg);
         txRepo.AddOrUpdate(inLeg);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -417,7 +418,7 @@ public class ValidationQueryTests
         Transaction outLeg = new(new DateTime(2025, 1, 10), "FX EUR->USD", new Money(490.24m, "EUR"), TransactionCategory.FX_CONVERSION);
         outLeg.SetFxPair(pairId, FxLeg.Out);
         txRepo.AddOrUpdate(outLeg);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -442,7 +443,7 @@ public class ValidationQueryTests
         txRepo.AddOrUpdate(fxOutLeg);
         txRepo.AddOrUpdate(fxInLeg);
         txRepo.AddOrUpdate(dividend);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -458,7 +459,7 @@ public class ValidationQueryTests
         FakeTxRepo txRepo = new();
         Transaction tx = new(new DateTime(2025, 1, 10), "Corrupted FX", new Money(100m, "USD"), TransactionCategory.FX_CONVERSION);
         txRepo.AddOrUpdate(tx);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -473,7 +474,7 @@ public class ValidationQueryTests
         Transaction tx = new(new DateTime(2025, 2, 1), "OVERBOEKING unknown party", new Money(120m, "EUR"), TransactionCategory.INCOME);
         tx.MarkNeedsReview();
         txRepo.AddOrUpdate(tx);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -489,7 +490,7 @@ public class ValidationQueryTests
         FakeTxRepo txRepo = new();
         Transaction tx = new(new DateTime(2025, 2, 1), "OVERBOEKING unknown party", new Money(120m, "EUR"), TransactionCategory.INCOME);
         txRepo.AddOrUpdate(tx);
-        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), NoBalances());
 
         ValidationResult result = query.ValidateAll();
 
@@ -507,6 +508,37 @@ public class ValidationQueryTests
 
         Assert.False(tx.NeedsReview);
     }
+
+    [Fact]
+    public void ValidateAll_AddsABalanceMismatchWarning_WhenARealBalanceDoesNotMatchTheTransactions()
+    {
+        FakeTxRepo txRepo = new();
+        txRepo.AddOrUpdate(new Transaction(new DateTime(2025, 2, 1), "Compra", new Money(100m, "EUR"), TransactionCategory.EXPENSE, "ABN_2025.csv"));
+        Account account = new(Guid.NewGuid(), "ABN AMRO corrent", null, AccountKind.Cash, "EUR");
+        FakeAccountRepository accounts = new();
+        accounts.Initialize(new AccountBook
+        {
+            Accounts = new List<Account> { account },
+            Rules = new List<SourceRule> { new(Guid.NewGuid(), "ABN_*.csv", account.Id) },
+        });
+        BalanceCheckpoint anchor = new(Guid.NewGuid(), account.Id, new DateTime(2025, 1, 31), 1000m, "EUR", BalanceOrigin.Manual);
+        BalanceCheckpoint wrong = new(Guid.NewGuid(), account.Id, new DateTime(2025, 2, 1), 850m, "EUR", BalanceOrigin.Csv, "ABN_2025.csv");
+        FakeBalanceRepository balances = new();
+        balances.Initialize(new[] { anchor, wrong });
+        BalanceService balanceService = new(balances, accounts, txRepo, new BalanceCsvReader());
+        ValidationQuery query = new(txRepo, new FakePfRepo(), new TransactionValidator(), new FakeConversionRepo(), new FakeMarketPriceService(), balanceService);
+
+        ValidationResult result = query.ValidateAll();
+
+        Assert.True(result.IsValid);
+        ValidationError warning = Assert.Single(result.Warnings, w => w.Field == "BALANCE_MISMATCH");
+        Assert.Equal(new DateOnly(2025, 2, 1), warning.Date);
+        Assert.Equal($"/accounts?ids={wrong.Id}", warning.DeepLink);
+        Assert.Contains("real balance 850.00, calculated 900.00, difference -50.00", warning.Message);
+    }
+
+    private static BalanceService NoBalances() =>
+        new(new FakeBalanceRepository(), new FakeAccountRepository(), new FakeTxRepo(), new BalanceCsvReader());
 
     private sealed class FakeTxRepo : ITransactionRepository
     {

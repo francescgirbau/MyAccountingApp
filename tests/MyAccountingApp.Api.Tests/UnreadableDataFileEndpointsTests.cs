@@ -108,6 +108,32 @@ public class UnreadableDataFileEndpointsTests : IDisposable
     }
 
     [Fact]
+    public async Task UnreadableBalances_Answer503_AndStopAnImportBeforeAnyTransactionIsWritten()
+    {
+        string path = this.Damage("balances.json");
+        InMemoryTransactionRepository transactions = new();
+        using ApiWebApplicationFactory factory = new();
+        using WebApplicationFactory<Program> app = Replace<IBalanceRepository>(
+            Replace<ITransactionRepository>(factory, transactions), new JsonBalanceRepository(path));
+        HttpClient client = app.CreateClient();
+        Guid accountId = (await (await client.PostAsJsonAsync("/api/accounts", new { name = "ABN", kind = "Cash", currency = "EUR" })).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        await client.PostAsJsonAsync("/api/accounts/rules", new { pattern = "ABN_*.csv", accountId });
+        string csv = "accountNumber,mutationcode,transactiondate,valuedate,startsaldo,endsaldo,amount,description\nNL00,EUR,20250102,20250102,1000.00,950.00,-50.00,Shop\n";
+        using MultipartFormDataContent import = new();
+        import.Add(new StringContent(csv), "file", "ABN_2025.csv");
+        using MultipartFormDataContent balancesOnly = new();
+        balancesOnly.Add(new StringContent(csv), "file", "ABN_2025.csv");
+
+        await AssertUnreadable(await client.GetAsync($"/api/accounts/{accountId}/balances"), "balances.json");
+        await AssertUnreadable(await client.PostAsJsonAsync($"/api/accounts/{accountId}/balances", new { date = "2025-01-31", amount = 1m, currency = "EUR" }), "balances.json");
+        await AssertUnreadable(await client.PostAsync("/api/import/upload", import), "balances.json");
+        await AssertUnreadable(await client.PostAsync("/api/import/balances/upload", balancesOnly), "balances.json");
+
+        Assert.Empty(transactions.GetAll());
+        Assert.Equal(Damaged, File.ReadAllText(path));
+    }
+
+    [Fact]
     public async Task Unlock_WithAnUnreadableEncryptedFile_Succeeds_AndOnlyItsDataAnswers503()
     {
         VaultService vault = new(this._directory);

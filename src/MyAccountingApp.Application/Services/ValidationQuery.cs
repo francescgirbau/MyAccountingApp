@@ -14,19 +14,22 @@ public class ValidationQuery : IValidationQuery
     private readonly ITransactionValidator _validator;
     private readonly IConversionRepository _conversionRepo;
     private readonly IMarketPriceService _marketPriceService;
+    private readonly IBalanceService _balances;
 
     public ValidationQuery(
         ITransactionRepository txRepo,
         IPortfolioRepository pfRepo,
         ITransactionValidator validator,
         IConversionRepository conversionRepo,
-        IMarketPriceService marketPriceService)
+        IMarketPriceService marketPriceService,
+        IBalanceService balances)
     {
         this._txRepo = txRepo;
         this._pfRepo = pfRepo;
         this._validator = validator;
         this._conversionRepo = conversionRepo;
         this._marketPriceService = marketPriceService;
+        this._balances = balances;
     }
 
     public ValidationResult ValidateAll()
@@ -69,6 +72,7 @@ public class ValidationQuery : IValidationQuery
         this.AddMissingFxRules(allWarnings);
         this.AddSymbolNoPriceRules(allWarnings);
         this.AddNeedsReviewRules(allWarnings);
+        allWarnings.AddRange(this._balances.GetMismatchWarnings());
 
         return new ValidationResult(
             allErrors.Count == 0,

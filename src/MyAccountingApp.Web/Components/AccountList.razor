@@ -50,6 +50,12 @@ else
                 }
             </MudTd>
             <MudTd DataLabel="Actions">
+                @if (context.Kind == "Cash")
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" aria-label="Balances"
+                                   Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"
+                                   OnClick="@(() => OnBalances.InvokeAsync(context))" />
+                }
                 <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit account"
                                OnClick="@(() => OnEdit.InvokeAsync(context))" />
                 <MudIconButton Icon="@Icons.Material.Filled.Lock" Size="Size.Small" aria-label="Close account"
@@ -65,6 +71,8 @@ else
     [Parameter] public IReadOnlyList<AccountDto> Accounts { get; set; } = new List<AccountDto>();
     [Parameter] public EventCallback OnNew { get; set; }
     [Parameter] public EventCallback OnRefresh { get; set; }
+    [Parameter] public Guid? SelectedId { get; set; }
+    [Parameter] public EventCallback<AccountDto> OnBalances { get; set; }
     [Parameter] public EventCallback<AccountDto> OnEdit { get; set; }
     [Parameter] public EventCallback<AccountDto> OnClose { get; set; }
     [Parameter] public EventCallback<AccountDto> OnDelete { get; set; }

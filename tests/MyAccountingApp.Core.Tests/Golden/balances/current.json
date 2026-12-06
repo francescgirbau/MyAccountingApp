@@ -1,0 +1,32 @@
+[
+  {
+    "Id": "73000000-0000-0000-0000-000000000001",
+    "AccountId": "70000000-0000-0000-0000-000000000001",
+    "Date": "2021-01-01T00:00:00",
+    "Amount": 1250.75,
+    "Currency": "EUR",
+    "Origin": "Manual",
+    "SourceRef": null,
+    "Note": "Saldo inicial de l'extracte"
+  },
+  {
+    "Id": "73000000-0000-0000-0000-000000000002",
+    "AccountId": "70000000-0000-0000-0000-000000000001",
+    "Date": "2025-03-31T00:00:00",
+    "Amount": -42.10,
+    "Currency": "EUR",
+    "Origin": "Csv",
+    "SourceRef": "FICTICI_2025.csv",
+    "Note": null
+  },
+  {
+    "Id": "73000000-0000-0000-0000-000000000003",
+    "AccountId": "70000000-0000-0000-0000-000000000002",
+    "Date": "2025-03-31T00:00:00",
+    "Amount": 310.005,
+    "Currency": "USD",
+    "Origin": "Csv",
+    "SourceRef": "Account (9).csv",
+    "Note": null
+  }
+]

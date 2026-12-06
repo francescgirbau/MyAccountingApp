@@ -59,5 +59,6 @@ public static class DtoMapper
             result.ValidationErrors,
             result.ValidationWarnings,
             result.FilesProcessed,
-            result.SkippedAssetTransactions);
+            result.SkippedAssetTransactions,
+            result.Balances);
 }

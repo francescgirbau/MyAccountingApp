@@ -2,9 +2,38 @@
 
 Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
+## Importar efectiu no és idempotent: reimportar duplica transaccions i infla el saldo calculat
+
+- **Què**: `ImportService` només deduplica lots d'actius i potes FX; les transaccions d'efectiu (ABN AMRO, Revolut, bancs…) s'afegeixen cada vegada, i el test `ImportFromFoldersAsync_ReimportingOrdinaryTransaction_StillAppends` ho fixa. Contradiu la Constitució 11 per a l'efectiu. Amb els comptes d'efectiu (PAT-2) la conseqüència és directa: reimportar un fitxer duplica les files i el saldo calculat s'infla (apareixen avisos `BALANCE_MISMATCH`). Per això PAT-2 va afegir «Importar només saldos», que no toca transaccions.
+- **On**: `ImportService.ImportFromFoldersAsync` (Application); `ValidationQuery.AddDuplicateFingerprintRules` ja detecta els duplicats exactes (`DUPLICATE_FINGERPRINT`).
+- **Com reproduir-lo**: importar el mateix CSV de Revolut dues vegades des d'Import: les transaccions es dupliquen.
+- **Com s'hauria de fer**: ticket propi. Casar per **multiconjunt**: per cada empremta (data, import, moneda, descripció) comptar quantes files idèntiques hi ha al fitxer i quantes n'hi ha ja desades amb el mateix `Source`, i afegir només la diferència. Una simple deduplicació per empremta perdria compres idèntiques legítimes del mateix dia (dos cafès al mateix lloc). Cal decidir què passa amb files editades a mà i amb fitxers que es solapen (`Source` diferent).
+- **Gravetat**: alta per al càlcul de saldos si Francesc reimporta fitxers; mitjana en general.
+
+## El saldo calculat de les transferències d'ABN AMRO pot sortir amb el signe canviat
+
+- **Què**: una transacció guarda l'import sense signe i el sentit surt de la categoria (`TRANSFER` = surt diners, `DEPOSIT` = en entren). L'importador d'ABN AMRO classifica com `TRANSFER` qualsevol fila amb paraules clau (`REVOLUT`, `DEGIRO`, `SEPA OVERBOEKING`, `FRANCESC GIRBAU…`) sense mirar el signe, així que una transferència **rebuda** queda guardada com a sortida. `CashMovement` (PAT-2) la resta, i el saldo calculat no quadra amb el real (`BALANCE_MISMATCH`) pel doble de l'import de cada transferència entrant.
+- **On**: `AbnAmroImportService.ClassifyByDescription` (Core), `CashMovement.Of` (Application).
+- **Com reproduir-lo**: importar un fitxer d'ABN amb una transferència entrant des de Revolut i mirar el panell de saldos del compte.
+- **Com s'hauria de fer**: el PO ha de decidir si el sentit es guarda (p. ex. un camp de signe o `Direction` a les files de tipus `TRANSFER`) o si l'importador emet `DEPOSIT` per a les entrants. Toca dades persistides (MIGRATION.md).
+- **Gravetat**: alta per a ABN AMRO; fins llavors, els avisos `BALANCE_MISMATCH` d'aquest compte poden ser aquest defecte i no un error de dades.
+
+## Moviments que els importadors no desen fan que el saldo no quadri
+
+- **Què**: el saldo calculat només suma el que s'ha desat. No hi entren: les files de Revolut amb tipus diferent de `DEPOSIT`, `CARD PAYMENT`, `CARD REFUND`, `ATM` i `TRANSFER` (p. ex. canvis de divisa o `EXCHANGE`), les de `BALANCE MIGRATION`, les que no estan `COMPLETED`, les d'ABN amb import 0, i les transaccions creades a mà (sense `Source`, vegeu més amunt). Cadascuna fa aparèixer un `BALANCE_MISMATCH` que no és un error de dades.
+- **On**: `RevolutImportService.Classify`, `AbnAmroImportService`; `BalanceService` (Application).
+- **Com reproduir-lo**: importar un extracte de Revolut amb un canvi de divisa i comparar el saldo real amb el calculat.
+- **Gravetat**: mitjana: el primer cop que Francesc miri Data Quality, esperi uns quants avisos i els revisi un a un.
+
+## Els fitxers d'ABN AMRO anteriors al 2025 no porten saldo
+
+- **Què**: `endsaldo` val `NaN` a ABN_2022–ABN_2024 (només ABN_2025 té saldos). PAT-2 ho llegeix correctament (no desa res d'aquestes files), però el compte d'ABN només tindrà checkpoints automàtics des del 2025. Per al punt de partida del patrimoni (2021-01-01, DECISIONS) caldrà un checkpoint manual.
+- **On**: `BalanceCsvReader` (Core).
+- **Gravetat**: informativa.
+
 ## La còpia de seguretat no inclou comptes, regles, préstecs ni moviments de préstec
 
-- **Què**: `GET /api/backup` només exporta transaccions, lots i opcions, i `POST /api/backup` només els restaura. `accounts.json` (comptes i regles, PAT-1), `loans.json` i `loan-movements.json` queden fora: restaurar una còpia no els recupera, i no estan coberts per la còpia fora de l'ordinador que es planeja.
+- **Què**: `GET /api/backup` només exporta transaccions, lots i opcions, i `POST /api/backup` només els restaura. `accounts.json` (comptes i regles, PAT-1), `balances.json` (checkpoints de saldo, PAT-2), `loans.json` i `loan-movements.json` queden fora: restaurar una còpia no els recupera, i no estan coberts per la còpia fora de l'ordinador que es planeja.
 - **On**: `BackupEndpoints` (Api).
 - **Com reproduir-lo**: crear un compte i una regla, descarregar la còpia i comprovar que no hi apareixen.
 - **Gravetat**: mitjana (les regles es poden refer a mà, però triguen; els préstecs no es poden refer sense tornar-los a escriure).
@@ -14,7 +43,7 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Què**: l'assignació a comptes (PAT-1) casa patrons sobre `Source`. Les transaccions creades a mà (sense fitxer d'origen) tenen `Source` nul i no apareixen a "Fonts sense compte" ni cap regla les cobreix: la columna Account queda buida. Els moviments de préstec mostren la font `Loan`, que sí es pot assignar amb una regla `Loan`.
 - **On**: `AccountService.GetUnassignedSources` i `SourceRule.Matches` (Application, Domain).
 - **Com reproduir-lo**: crear una transacció des de la pàgina Transactions i mirar la columna Account.
-- **Gravetat**: baixa ara; el PO ha de decidir si les files manuals van a un compte (potser un camp `AccountId` explícit) abans del càlcul de saldos (PAT-2).
+- **Gravetat**: baixa ara; el PO ha de decidir si les files manuals van a un compte (potser un camp `AccountId` explícit). PAT-2 no les compta a cap saldo calculat (no pertanyen a cap compte), i això pot fer que un saldo no quadri.
 
 ## Robustesa de la cua de pendents — resolta (REL-6)
 

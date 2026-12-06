@@ -59,6 +59,16 @@
     </AlertContent>
 </ImportSourceCard>
 
+<ImportSourceCard Title="Import balances only (ABN AMRO / Revolut)"
+                  Description="Reads only the balance column of an ABN AMRO or Revolut file and saves the balances it finds. No transaction is added or changed, so it is safe to use on files you already imported."
+                  ButtonColor="Color.Tertiary" ButtonLabel="Preview balances"
+                  FileName="@(_balancesFile?.Name)" Disabled="@(_balancesFile is null || _loading)"
+                  OnFileSelected="@OnBalancesFileSelected" OnUpload="@PreviewBalancesAsync">
+    <AlertContent>
+        The account is the one the source rules give to the file name (Accounts page). A balance already saved for the same account, currency and day is not saved again.
+    </AlertContent>
+</ImportSourceCard>
+
 <ImportSourceCard Title="Import Cobas (Investment Funds)"
                   Description="Upload a CSV exported from Cobas. Fund subscriptions and transfers are detected automatically and become portfolio entries."
                   ButtonColor="Color.Warning" ButtonLabel="Preview Cobas"
@@ -118,7 +128,7 @@
     <MudProgressLinear Indeterminate="true" Class="mb-4" />
 }
 
-@if (_preview is not null || _rawPreview is not null)
+@if (_preview is not null || _rawPreview is not null || _balancesPreview is not null)
 {
     <MudPaper Class="pa-4 mb-4" Outlined="true">
         <MudText Typo="Typo.h5" GutterBottom="true">Preview — nothing imported yet</MudText>
@@ -130,6 +140,11 @@
         @if (_preview is not null)
         {
             <ImportResultReport Result="@_preview" Preview="true" />
+        }
+
+        @if (_balancesPreview is not null)
+        {
+            <ImportBalanceSummary Items="@(new[] { _balancesPreview })" Preview="true" />
         }
 
         @if (_rawPreview is not null)
@@ -165,6 +180,11 @@
     </MudPaper>
 }
 
+@if (_balancesResult is not null)
+{
+    <ImportBalanceSummary Items="@(new[] { _balancesResult })" />
+}
+
 <ImportResultReport Result="@_result"
                     EditableSymbols="@_editableSymbols"
                     SymbolResults="@_symbolResults"
@@ -178,6 +198,8 @@
     private ImportResultDto? _result;
     private ImportResultDto? _preview;
     private RawCsvResultDto? _rawPreview;
+    private BalanceImportDto? _balancesPreview;
+    private BalanceImportDto? _balancesResult;
     private bool _loading;
     private bool _savingSymbols;
     private Dictionary<Guid, string> _editableSymbols = new();
@@ -193,6 +215,7 @@
     private IBrowserFile? _myInvestorFile;
     private IBrowserFile? _selfBankFile;
     private IBrowserFile? _coinbaseFile;
+    private IBrowserFile? _balancesFile;
 
     // Pending confirmation: the preview result is kept in memory together with the file
     // content, so confirming re-uploads exactly what was previewed without re-picking it.
@@ -202,6 +225,7 @@
     private string _pendingSuccessMessage = "";
     private string _pendingFailMessage = "";
     private bool _pendingIsRaw;
+    private bool _pendingIsBalances;
 
     private void OnFileSelected(InputFileChangeEventArgs args)
     {
@@ -257,6 +281,12 @@
         ResetPreviewAndResult();
     }
 
+    private void OnBalancesFileSelected(InputFileChangeEventArgs args)
+    {
+        _balancesFile = args.File;
+        ResetPreviewAndResult();
+    }
+
     private void OnIbkrFileSelected(InputFileChangeEventArgs args)
     {
         _ibkrFile = args.File;
@@ -268,6 +298,8 @@
         _result = null;
         _preview = null;
         _rawPreview = null;
+        _balancesPreview = null;
+        _balancesResult = null;
         _pendingBytes = null;
         _pendingFileName = null;
     }
@@ -301,6 +333,7 @@
             _pendingSuccessMessage = successMessage;
             _pendingFailMessage = failMessage;
             _pendingIsRaw = false;
+            _pendingIsBalances = false;
             Snackbar.Add($"{label} preview ready — nothing imported yet.", Severity.Info);
         }
         catch (Exception ex)
@@ -340,6 +373,46 @@
     private Task PreviewCoinbaseAsync() =>
         PreviewUploadAsync(_coinbaseFile, () => _coinbaseFile = null, "Coinbase", "Coinbase import completed.", "Coinbase preview failed");
 
+    private async Task PreviewBalancesAsync()
+    {
+        if (_balancesFile is null) return;
+
+        _loading = true;
+        ResetPreviewAndResult();
+        try
+        {
+            byte[] bytes = await ReadFileBytesAsync(_balancesFile);
+            using var content = new MultipartFormDataContent();
+            content.Add(new ByteArrayContent(bytes), "file", _balancesFile.Name);
+
+            var response = await Http.PostAsync("/api/import/balances/preview", content);
+            if (!response.IsSuccessStatusCode)
+            {
+                Snackbar.Add($"Balances preview failed: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+                return;
+            }
+
+            _balancesPreview = await response.Content.ReadFromJsonAsync<BalanceImportDto>();
+
+            _pendingBytes = bytes;
+            _pendingFileName = _balancesFile.Name;
+            _pendingResetFile = () => _balancesFile = null;
+            _pendingSuccessMessage = "Balances import completed.";
+            _pendingFailMessage = "Balances import failed";
+            _pendingIsRaw = false;
+            _pendingIsBalances = true;
+            Snackbar.Add("Balances preview ready — nothing saved yet.", Severity.Info);
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Balances preview failed: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
     private async Task PreviewRawCsvAsync()
     {
         if (_rawFile is null) return;
@@ -361,6 +434,7 @@
             _pendingSuccessMessage = "Raw CSV import completed.";
             _pendingFailMessage = "Raw CSV import failed";
             _pendingIsRaw = true;
+            _pendingIsBalances = false;
             Snackbar.Add("Raw CSV preview ready — nothing imported yet.", Severity.Info);
         }
         catch (Exception ex)
@@ -383,8 +457,24 @@
             using var content = new MultipartFormDataContent();
             content.Add(new ByteArrayContent(_pendingBytes), "file", _pendingFileName);
 
-            string endpoint = _pendingIsRaw ? "/api/import/raw-csv" : "/api/import/upload";
+            string endpoint = _pendingIsRaw ? "/api/import/raw-csv" : _pendingIsBalances ? "/api/import/balances/upload" : "/api/import/upload";
             var response = await Http.PostAsync(endpoint, content);
+
+            if (_pendingIsBalances)
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    Snackbar.Add($"{_pendingFailMessage}: {await response.Content.ReadAsStringAsync()}", Severity.Error);
+                    return;
+                }
+
+                BalanceImportDto? balances = await response.Content.ReadFromJsonAsync<BalanceImportDto>();
+                _pendingResetFile?.Invoke();
+                DiscardPreview();
+                _balancesResult = balances;
+                Snackbar.Add(_pendingSuccessMessage, Severity.Success);
+                return;
+            }
 
             if (_pendingIsRaw)
             {
@@ -425,6 +515,7 @@
     {
         _preview = null;
         _rawPreview = null;
+        _balancesPreview = null;
         _pendingBytes = null;
         _pendingFileName = null;
         _pendingResetFile = null;

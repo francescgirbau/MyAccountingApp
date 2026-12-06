@@ -53,6 +53,7 @@
 | REL-5 | fix(persistencia): peticions simultànies ja no perden escriptures ni fallen llegint (cada fitxer de dades té un únic punt d’exclusió; canvis en bloc, split, importacions i edicions llegeixen i escriuen en una sola operació; una escriptura fallida no altera la memòria) | 🟢 Done |
 | REL-6 | fix(cua): robustesa de la cua de pendents (un item en `Processing` d'una passada interrompuda torna a `Pending` a la passada següent; encuar i marcar estats són operacions atòmiques sobre el fitxer; tornar a sol·licitar una data `Failed` amb els intents esgotats la reactiva amb els intents a zero) | 🟢 Done |
 | PAT-1 | feat(comptes): definir comptes i regles de font i assignar-hi les dades existents (`accounts.json`, `/api/accounts*`, pàgina Accounts, columna Account a Transactions) | 🟡 PR obert |
+| PAT-2 | feat(saldos): saldos dels comptes d'efectiu, calculat contra real (`balances.json`, checkpoints manuals i d'ABN AMRO/Revolut en importar, acció «Importar només saldos», avís `BALANCE_MISMATCH` a Data Quality, panell de saldos a Accounts) | 🟡 PR obert |
 
 ## Llegenda
 

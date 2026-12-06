@@ -1,0 +1,99 @@
+<MudPaper Class="pa-4 mt-6" Outlined="true">
+    <div class="d-flex align-center mb-2">
+        <MudText Typo="Typo.h5">Balances — @Account.Name</MudText>
+        <MudSpacer />
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="@(() => OnAdd.InvokeAsync())">
+            Add balance
+        </MudButton>
+        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Close balances"
+                       OnClick="@(() => OnClose.InvokeAsync())" />
+    </div>
+
+    @if (Balance is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else if (Balance.Checkpoints.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">
+            No balances yet. Add the balance of a statement, or import a file that carries one (ABN AMRO, Revolut):
+            the first balance is the starting point the calculated balance is added to.
+        </MudAlert>
+    }
+    else
+    {
+        <MudText Typo="Typo.subtitle1" Class="mb-1">Where it stands on @Balance.AsOf.ToString("yyyy-MM-dd")</MudText>
+        <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
+            <thead>
+                <tr><th>Currency</th><th>Real balance</th><th>Calculated balance</th><th>Last balance</th><th>Difference</th></tr>
+            </thead>
+            <tbody>
+                @foreach (CurrencyBalanceDto currency in Balance.Balances)
+                {
+                    <tr>
+                        <td>@currency.Currency</td>
+                        <td>@(currency.RealAmount?.ToString("N2") ?? "—")</td>
+                        <td>@(currency.CalculatedAmount?.ToString("N2") ?? "—")</td>
+                        <td>@(currency.RealDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                        <td>@(currency.RealAmount is decimal real && currency.CalculatedAmount is decimal calculated ? (real - calculated).ToString("N2") : "—")</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+
+        <MudText Typo="Typo.subtitle1" Class="mb-1">Balances</MudText>
+        <MudTable Items="@Balance.Checkpoints" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
+            <HeaderContent>
+                <MudTh></MudTh>
+                <MudTh>Day</MudTh>
+                <MudTh>Curr.</MudTh>
+                <MudTh>Real</MudTh>
+                <MudTh>Calculated</MudTh>
+                <MudTh>Difference</MudTh>
+                <MudTh>Origin</MudTh>
+                <MudTh>Note</MudTh>
+                <MudTh>Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Matches">
+                    @if (context.Matches)
+                    {
+                        <MudTooltip Text="The transactions add up to this balance">
+                            <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" aria-label="Matches" />
+                        </MudTooltip>
+                    }
+                    else
+                    {
+                        <MudTooltip Text="The transactions do not add up to this balance">
+                            <MudIcon Icon="@Icons.Material.Filled.Cancel" Color="Color.Error" Size="Size.Small" aria-label="Does not match" />
+                        </MudTooltip>
+                    }
+                </MudTd>
+                <MudTd DataLabel="Day">@context.Date.ToString("yyyy-MM-dd")</MudTd>
+                <MudTd DataLabel="Curr.">@context.Currency</MudTd>
+                <MudTd DataLabel="Real">@context.Amount.ToString("N2")</MudTd>
+                <MudTd DataLabel="Calculated">@context.CalculatedAmount.ToString("N2")</MudTd>
+                <MudTd DataLabel="Difference">@context.Difference.ToString("N2")</MudTd>
+                <MudTd DataLabel="Origin">@context.Origin</MudTd>
+                <MudTd DataLabel="Note">@(context.Note ?? context.SourceRef ?? "—")</MudTd>
+                <MudTd DataLabel="Actions">
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit balance"
+                                   Disabled="@(context.Origin != "Manual")"
+                                   OnClick="@(() => OnEdit.InvokeAsync(context))" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete balance"
+                                   OnClick="@(() => OnDelete.InvokeAsync(context))" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
+    [Parameter] public AccountBalanceDto? Balance { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<BalanceCheckpointDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<BalanceCheckpointDto> OnDelete { get; set; }
+}

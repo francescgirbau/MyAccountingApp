@@ -29,7 +29,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 ## Key Features
 - **Import**: Bank CSV + broker statements + investment fund statements (Cobas, MyInvestor) via folder scan or file upload (`POST /api/import/upload`). Cobas funds are mapped to asset transactions: `Suscripción`/`Traspaso de entrada` → Buy, `Reembolso`/`Traspaso de salida` → Sell, quantity = fractional `Participaciones` (symbol per share class, e.g. `COBAS_INTERNACIONAL_D`). MyInvestor account files become cash transactions (expense/income/transfer); MyInvestor fund order files become asset transactions with ISIN symbols and fractional participations. SelfBank account files become cash transactions; SelfBank fund movement files become asset transactions with normalized fund-name symbols (e.g. `SIGMA_INTERNACIONAL_A`)
 - **Transactions**: List with filters (year, category, search), sorting, pagination; full CRUD (create/edit/delete)
-- **Accounts** (`/accounts`): accounts (bank, funds, broker, crypto, property, liability; ownership %) and source rules that assign imported data to them by file name. The assignment is computed on reading, never stored on rows. The page lists accounts, rules and the sources still without an account, which can be assigned in one click (the pattern can be widened, e.g. `ABN_*.csv`). The Transactions list shows each row's account. Balances and net worth come in later tickets
+- **Accounts** (`/accounts`): accounts (bank, funds, broker, crypto, property, liability; ownership %) and source rules that assign imported data to them by file name. The assignment is computed on reading, never stored on rows. The page lists accounts, rules and the sources still without an account, which can be assigned in one click (the pattern can be widened, e.g. `ABN_*.csv`). The Transactions list shows each row's account. Cash accounts also have a balances panel (balances icon in the row): the real balance, the calculated one, the day of the last balance, and the list of balance checkpoints with a ✓ / ✗ mark when the transactions add up to each one. Net worth comes in a later ticket
 - **Asset Transactions**: CRUD with Symbol, Quantity, Type fields
 - **Portfolio**: Positions table with expandable open lots, realized/unrealized P&L, coloring
 - **Annual Summary**: `GET /api/summary` and `GET /api/summary/{year}`
@@ -71,9 +71,16 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 | POST | `/api/accounts/rules` | Create a rule `{pattern, accountId}`: `*` and `?` wildcards over a row's `source`, case ignored; the first rule that matches decides the account. `400` for an empty pattern or an unknown account |
 | PUT | `/api/accounts/rules/{id}` | Replace a rule's pattern and account. `404` if unknown |
 | DELETE | `/api/accounts/rules/{id}` | Delete a rule (its data becomes unassigned; nothing stored on rows changes) |
+| GET | `/api/accounts/{id}/balances` | Balances of a cash account today: `{accountId, asOf, balances: [{currency, realAmount, realDate, calculatedAmount}], checkpoints: [{id, date, amount, currency, origin, sourceRef, note, calculatedAmount, difference, matches}]}`. Real = last checkpoint up to the day; calculated = oldest checkpoint of the currency (the anchor) + the transactions of the account after it, up to the day (none without an anchor); matches = difference below 0.01. `404` if the account is unknown |
+| POST | `/api/accounts/{id}/balances` | Create a manual checkpoint `{date, amount, currency, note?}`. `400` for an invalid field, a non-cash account or a second manual checkpoint on the same day and currency; `404` if the account is unknown |
+| PUT | `/api/balances/{id}` | Replace a manual checkpoint (`400` for one read from a file); `404` if unknown |
+| DELETE | `/api/balances/{id}` | Delete a checkpoint (any origin); `404` if unknown |
 | GET | `/api/accounts/unassigned-sources` | Each distinct `source` of transactions, lots and options that no rule covers: `{source, rowCount, firstDate, lastDate}` |
 | POST | `/api/import` | Folder import |
-| POST | `/api/import/upload` | CSV file upload |
+| POST | `/api/import/upload` | CSV file upload. The response also carries `balances`: for each ABN AMRO / Revolut file, the balance checkpoints it stores (`{file, status, accountName, readings, new, existing, firstDate, lastDate}`; `status` = `Ready`, `NoAccount` when no source rule covers the file, `NotCash`, `NoBalances`) |
+| POST | `/api/import/upload/preview` | Same pipeline, nothing stored; `balances.new` is how many checkpoints would be stored |
+| POST | `/api/import/balances/preview` | Balances only: reads the balance column of one ABN AMRO or Revolut file (multipart `file`) and returns what it would store, as the `balances` entry above. `400` if the format carries no balance column |
+| POST | `/api/import/balances/upload` | Balances only: stores the checkpoints the file carries that are not stored yet (same account, currency, day and origin = same checkpoint). Never adds or changes a transaction |
 | POST | `/api/data-quality/transfer-matches/recalculate` | Re-run transfer matching (idempotent, read-only since the matching no longer re-categorizes). Response: `{transferCount, matchedPairs, unmatchedTransfers, changedTransactions, calculatedAtUtc}` (`changedTransactions` is always `0`). Returns `401` while the vault is locked |
 
 ## Persistence
@@ -84,6 +91,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
   - `data/api_quota.json` — API quota usage per period (exchangerate.host only)
   - `data/pending_conversions.json` — dates waiting for quota to be available
   - `data/accounts.json` — accounts and the rules assigning sources to them
+  - `data/balances.json` — balance checkpoints of the cash accounts
 - Atomic writes: write to `.tmp`, then `File.Move` (prevents corruption)
 - Unreadable files are never treated as empty: truncated transactions/portfolio/market quotes are repaired after keeping a `<file>.corrupte-<timestamp>` copy; otherwise the repository is blocked and the API answers 503 naming the file (docs/MIGRATION.md)
 - Deduplication: `GetAll()` removes duplicate IDs on read
@@ -128,7 +136,7 @@ Data Quality → View N transactions → filtered + preselected rows → bulk ed
 ```
 
 - Every `ValidationError` includes `entityType`, `entityIds`, optional `symbol` and a `deepLink` (`/transactions?ids=...`, `/asset-transactions?symbol=...`).
-- Rule mapping: `DUPLICATE_FINGERPRINT` → all ids of the duplicated group; `UNMATCHED_TRANSFER` → the orphan transfer id; `MISSING_FX` → grouped by date+currency with all affected ids; `FIFO_SHORTFALL` → symbol + all asset ids; `SYMBOL_NO_PRICE` → symbol deep link; field errors (`Date`, `Description`, …) → the single affected id.
+- Rule mapping: `DUPLICATE_FINGERPRINT` → all ids of the duplicated group; `UNMATCHED_TRANSFER` → the orphan transfer id; `MISSING_FX` → grouped by date+currency with all affected ids; `FIFO_SHORTFALL` → symbol + all asset ids; `SYMBOL_NO_PRICE` → symbol deep link; `BALANCE_MISMATCH` (warning, one per balance checkpoint the transactions of its account do not add up to: account, currency, day, real, calculated, difference) → the Accounts page; field errors (`Date`, `Description`, …) → the single affected id.
 - The Transactions / Asset Transactions pages accept `?ids=` (and `?issue=` for the banner) and preselect the rows so bulk category/symbol edit applies immediately; `?symbol=` filters asset transactions by ticker. A "Clear filter / Back to Data Quality" banner sits on top of the filtered view. The Transactions page also accepts `?categories=DEPOSIT,TRANSFER` (OR semantics, case-insensitive, validated against known categories) and its filter bar supports multi-category selection with OR filtering, a "Clear categories" button, and a caption hinting at the deposits-and-transfers review flow.
 ```text
 Internal cash movement:

@@ -24,6 +24,7 @@ internal static class ValidationDeepLink
     {
         "AssetTransaction" => "asset-transactions",
         "OptionTransaction" => "option-transactions",
+        "BalanceCheckpoint" => "accounts",
         _ => "transactions",
     };
 }
