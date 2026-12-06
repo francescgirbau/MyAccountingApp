@@ -452,6 +452,88 @@ public sealed class NetWorthQueryTests
         Assert.Equal(4m, Class(result, "Liability").PercentOfAssets);
     }
 
+    [Fact]
+    public async Task NetWorth_ACashAccountInSeveralCurrencies_CountsAllOfThem()
+    {
+        // Revolut: EUR 1000 and USD 1100 / 1.10 = 1000 EUR.
+        this.Rates(Today, (Currencies.USD, 1.10m));
+        Account revolut = this.Add("Revolut", AccountKind.Cash);
+        this.Entry(revolut, Today, 1000m);
+        this._balances.Modify(all =>
+        {
+            all.Add(new BalanceCheckpoint(Guid.NewGuid(), revolut.Id, Today, 1100m, "USD", BalanceOrigin.Csv, "Revolut.csv", null));
+            return true;
+        });
+
+        NetWorthDto result = await this.Query.GetAsync(Today);
+
+        NetWorthLineDto line = Line(result, "Revolut");
+        Assert.Equal((1000m, 2000m, null), (line.Value, line.OwnShareEur, line.Reason));
+        Assert.Equal(new[] { "EUR", "USD" }, line.CashBalances!.Select(c => c.Currency));
+        Assert.Equal(2000m, Class(result, "Cash").TotalEur);
+        Assert.Equal(0, result.NotCountedAccountCount);
+    }
+
+    [Fact]
+    public async Task NetWorth_ACashAccountWithOnlyAnotherCurrencyThanItsOwn_IsNotWithoutValue()
+    {
+        this.Rates(Today, (Currencies.USD, 1.10m));
+        Account usd = this.Add("Compte en dòlars", AccountKind.Cash);
+        this._balances.Modify(all =>
+        {
+            all.Add(new BalanceCheckpoint(Guid.NewGuid(), usd.Id, Today, 110m, "USD", BalanceOrigin.Csv, "x.csv", null));
+            return true;
+        });
+
+        NetWorthDto result = await this.Query.GetAsync(Today);
+
+        NetWorthLineDto line = Line(result, "Compte en dòlars");
+        Assert.Equal((null, 100m, null), (line.Value, line.OwnShareEur, line.Reason));
+    }
+
+    [Fact]
+    public async Task NetWorth_ACashAccountWithACurrencyWithoutRate_StillCountsTheRest_AndTheDetailSaysWhy()
+    {
+        Account revolut = this.Add("Revolut", AccountKind.Cash);
+        this.Entry(revolut, Today, 1000m);
+        this._balances.Modify(all =>
+        {
+            all.Add(new BalanceCheckpoint(Guid.NewGuid(), revolut.Id, Today, 80m, "GBP", BalanceOrigin.Csv, "Revolut.csv", null));
+            return true;
+        });
+
+        NetWorthDto result = await this.Query.GetAsync(Today);
+
+        NetWorthLineDto line = Line(result, "Revolut");
+        Assert.Equal((1000m, null), (line.OwnShareEur, line.Reason));
+        Assert.Equal("NoFxRate", line.CashBalances!.Single(c => c.Currency == "GBP").Reason);
+        Assert.Equal(1000m, result.NetWorthEur);
+    }
+
+    [Fact]
+    public async Task NetWorth_ABrokerageAccount_IsItsCashPlusItsPositions_InTheInvestments()
+    {
+        // Cash: EUR 200 and USD 550 / 1.10 = 500. AAA: 10 x 20 = 200. Total 900.
+        this.Rates(Today, (Currencies.USD, 1.10m));
+        Account broker = this.Investment("Broker", "broker*.csv");
+        this._lots.Add(Lot("broker.csv", "AAA", 10m, 100m));
+        this.Price("AAA", 20m);
+        this.Entry(broker, Today.AddDays(-2), 200m);
+        this._balances.Modify(all =>
+        {
+            all.Add(new BalanceCheckpoint(Guid.NewGuid(), broker.Id, Today.AddDays(-2), 550m, "USD", BalanceOrigin.Csv, "U8997440_2025_2025.csv", null));
+            return true;
+        });
+
+        NetWorthDto result = await this.Query.GetAsync(Today);
+
+        NetWorthLineDto line = Line(result, "Broker");
+        Assert.Equal((900m, null), (line.OwnShareEur, line.Reason));
+        Assert.Equal(2, line.CashBalances!.Count);
+        Assert.Single(line.Positions!);
+        Assert.Equal(900m, Class(result, "Investments").TotalEur);
+    }
+
     private sealed class InMemoryLots : IPortfolioRepository
     {
         private readonly List<AssetTransaction> _lots = new();

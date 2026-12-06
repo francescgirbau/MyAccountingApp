@@ -95,16 +95,16 @@ public class BalanceEndpointsTests
     }
 
     [Fact]
-    public async Task Checkpoints_AnswerBadRequest_ForAnInvalidCurrency_ANonCashAccountAndADuplicateDay()
+    public async Task Checkpoints_AnswerBadRequest_ForAnInvalidCurrency_AFundsAccountAndADuplicateDay()
     {
         using ApiWebApplicationFactory factory = new();
         HttpClient client = factory.CreateClient();
         Guid cash = await CreateAccountAsync(client);
-        Guid broker = await CreateAccountAsync(client, "Brokerage", null);
+        Guid funds = await CreateAccountAsync(client, "Funds", null);
         string url = $"/api/accounts/{cash}/balances";
 
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(url, new { date = "2025-01-31", amount = 1m, currency = "EU" })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/accounts/{broker}/balances", new { date = "2025-01-31", amount = 1m, currency = "EUR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync($"/api/accounts/{funds}/balances", new { date = "2025-01-31", amount = 1m, currency = "EUR" })).StatusCode);
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(url, new { date = "2025-01-31", amount = 1m, currency = "EUR" })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(url, new { date = "2025-01-31", amount = 2m, currency = "EUR" })).StatusCode);
     }
@@ -162,10 +162,44 @@ public class BalanceEndpointsTests
         using MultipartFormDataContent other = Upload("Fecha,Hora,Producto\n1,2,3\n", "other.csv");
         HttpResponseMessage unsupported = await client.PostAsync("/api/import/balances/preview", other);
         Assert.Equal(HttpStatusCode.BadRequest, unsupported.StatusCode);
-        Assert.Contains("ABN AMRO and Revolut", (await ReadAsync(unsupported)).GetProperty("error").GetString());
+        Assert.Contains("ABN AMRO, Revolut, Degiro", (await ReadAsync(unsupported)).GetProperty("error").GetString());
 
         using MultipartFormDataContent empty = Upload(string.Empty, "ABN_2025.csv");
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/import/balances/upload", empty)).StatusCode);
+    }
+
+    [Fact]
+    public async Task BrokerageAccount_KeepsTheCashPerCurrency_FromADegiroFileAndByHand_WithoutReconciliation()
+    {
+        using ApiWebApplicationFactory factory = new();
+        HttpClient client = factory.CreateClient();
+        Guid broker = await CreateAccountAsync(client, "Brokerage", "Account*.csv");
+        string[] rows =
+        {
+            "Fecha,Hora,Fecha valor,Producto,ISIN,Descripción,Tipo,Variación,,Saldo,,ID Orden",
+            "03-02-2025,10:15,03-02-2025,,,Ingreso,,EUR,\"100,00\",EUR,\"1.234,56\",",
+            "03-02-2025,09:00,03-02-2025,FICT CORP,US0000000001,Dividendo,,USD,\"5,00\",USD,\"210,50\",",
+        };
+        string degiro = string.Join("\n", rows) + "\n";
+
+        using MultipartFormDataContent previewContent = Upload(degiro, "Account.csv");
+        JsonElement previewBody = await ReadAsync(await client.PostAsync("/api/import/balances/preview", previewContent));
+        Assert.Equal(("Ready", 2), (previewBody.GetProperty("status").GetString(), previewBody.GetProperty("new").GetInt32()));
+
+        using MultipartFormDataContent uploadContent = Upload(degiro, "Account.csv");
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsync("/api/import/balances/upload", uploadContent)).StatusCode);
+        using MultipartFormDataContent againContent = Upload(degiro, "Account.csv");
+        JsonElement second = await ReadAsync(await client.PostAsync("/api/import/balances/upload", againContent));
+        Assert.Equal((0, 2), (second.GetProperty("new").GetInt32(), second.GetProperty("existing").GetInt32()));
+
+        HttpResponseMessage manual = await client.PostAsJsonAsync($"/api/accounts/{broker}/balances", new { date = "2025-02-03", amount = 55m, currency = "CHF" });
+        Assert.Equal(HttpStatusCode.Created, manual.StatusCode);
+
+        JsonElement balances = await ReadAsync(await client.GetAsync($"/api/accounts/{broker}/balances"));
+        Assert.Equal(new[] { "CHF", "EUR", "USD" }, balances.GetProperty("balances").EnumerateArray().Select(b => b.GetProperty("currency").GetString()));
+        Assert.All(balances.GetProperty("balances").EnumerateArray(), b => Assert.Equal(JsonValueKind.Null, b.GetProperty("calculatedAmount").ValueKind));
+        Assert.All(balances.GetProperty("checkpoints").EnumerateArray(), c => Assert.Equal(JsonValueKind.Null, c.GetProperty("matches").ValueKind));
+        Assert.Empty(await MismatchesAsync(client));
     }
 
     [Fact]

@@ -3,7 +3,8 @@ using MyAccountingApp.Domain.ValueObjects;
 namespace MyAccountingApp.Domain.Interfaces;
 
 /// <summary>
-/// Reads the balance column of the bank files that carry one (ABN AMRO and Revolut).
+/// Reads the balances of the files that carry them: the balance column of ABN AMRO, Revolut and Degiro files and
+/// the ending cash of each currency of an IBKR annual statement.
 /// It reads only: no transaction is created.
 /// </summary>
 public interface IBalanceCsvReader

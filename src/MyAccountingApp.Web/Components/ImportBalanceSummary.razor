@@ -31,7 +31,7 @@
     {
         "Ready" => DescribeReady(item),
         "NoAccount" => "no source rule covers this file, so no balances are saved. Create a rule for it on the Accounts page and import it again.",
-        "NotCash" => $"it belongs to {item.AccountName}, which is not a cash account, so no balances are saved.",
+        "NotCash" => $"it belongs to {item.AccountName}, which is neither a cash nor a brokerage account, so no balances are saved.",
         _ => "the file carries no balance values.",
     };
 }

@@ -55,6 +55,7 @@ public sealed record NetWorthClassDto(
 /// <param name="Reason">Why the line does not add up: <c>NoValue</c>, <c>NoFxRate</c> or <c>OnlyAvailableToday</c>; null when it does.</param>
 /// <param name="Positions">For a Funds or Brokerage account and for the line of the investments without an account: the open positions behind the value; null for the other lines.</param>
 /// <param name="OpenOptionCount">For those same lines: how many option contracts are still open and not counted.</param>
+/// <param name="CashBalances">For a Cash or Brokerage account: the cash of each currency in EUR, with the reason of those that do not add up; null for the other lines.</param>
 public sealed record NetWorthLineDto(
     Guid? AccountId,
     string Name,
@@ -68,7 +69,8 @@ public sealed record NetWorthLineDto(
     bool IsStale,
     string? Reason,
     IReadOnlyList<AccountPositionDto>? Positions = null,
-    int OpenOptionCount = 0);
+    int OpenOptionCount = 0,
+    IReadOnlyList<AccountCashDto>? CashBalances = null);
 
 /// <summary>
 /// What the investments are made of, all their lines together: the market value of the priced positions plus the cost of the others.

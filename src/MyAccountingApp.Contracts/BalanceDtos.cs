@@ -11,9 +11,9 @@ namespace MyAccountingApp.Contracts;
 /// <param name="Origin"><c>Csv</c> or <c>Manual</c>.</param>
 /// <param name="SourceRef">The file it was read from, or null.</param>
 /// <param name="Note">A free note, or null.</param>
-/// <param name="CalculatedAmount">The balance the transactions give at that day, from the oldest checkpoint.</param>
-/// <param name="Difference">Real minus calculated.</param>
-/// <param name="Matches">True when the difference is below 0.01.</param>
+/// <param name="CalculatedAmount">The balance the transactions give at that day, from the oldest checkpoint; null for an account that has no calculated balance (a Brokerage account).</param>
+/// <param name="Difference">Real minus calculated, or null without a calculated balance.</param>
+/// <param name="Matches">True when the difference is below 0.01, or null without a calculated balance: there is nothing to reconcile.</param>
 public record BalanceCheckpointDto(
     Guid Id,
     Guid AccountId,
@@ -23,9 +23,9 @@ public record BalanceCheckpointDto(
     string Origin,
     string? SourceRef,
     string? Note,
-    decimal CalculatedAmount,
-    decimal Difference,
-    bool Matches);
+    decimal? CalculatedAmount,
+    decimal? Difference,
+    bool? Matches);
 
 /// <summary>
 /// The balance of an account in one currency on a given day.
@@ -41,7 +41,7 @@ public record CurrencyBalanceDto(
     decimal? CalculatedAmount);
 
 /// <summary>
-/// The balances of a cash account: where it stands on a day and every checkpoint it has.
+/// The balances of a Cash or Brokerage account (a Brokerage one has the real balance only): where it stands on a day and every checkpoint it has.
 /// </summary>
 /// <param name="AccountId">The account.</param>
 /// <param name="AsOf">The day the balances are read at.</param>
@@ -65,7 +65,7 @@ public sealed record SaveBalanceCheckpointRequest(
 /// <c>New</c> is what would be saved.
 /// </summary>
 /// <param name="File">The file name.</param>
-/// <param name="Status"><c>Ready</c>, <c>NoAccount</c> (no rule covers the file), <c>NotCash</c> or <c>NoBalances</c>.</param>
+/// <param name="Status"><c>Ready</c>, <c>NoAccount</c> (no rule covers the file), <c>NotCash</c> (the account is neither Cash nor Brokerage) or <c>NoBalances</c>.</param>
 /// <param name="AccountName">The account the file belongs to, or null.</param>
 /// <param name="Readings">How many balances (one per day and currency) the file carries.</param>
 /// <param name="New">How many are not stored yet.</param>

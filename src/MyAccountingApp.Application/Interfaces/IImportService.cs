@@ -30,7 +30,7 @@ public class ImportResult
     public int SkippedAssetTransactions { get; set; }
 
     /// <summary>
-    /// Gets what each file with a balance column contributes in balance checkpoints: ABN AMRO and Revolut files.
+    /// Gets what each file with a balance column contributes in balance checkpoints: ABN AMRO, Revolut, Degiro and IBKR files.
     /// </summary>
     public List<BalanceImportDto> Balances { get; init; } = new();
 }

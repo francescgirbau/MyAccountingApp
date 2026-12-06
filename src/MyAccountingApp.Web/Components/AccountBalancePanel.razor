@@ -17,24 +17,42 @@
     else if (Balance.Checkpoints.Count == 0)
     {
         <MudAlert Severity="Severity.Info" Dense="true">
-            No balances yet. Add the balance of a statement, or import a file that carries one (ABN AMRO, Revolut):
-            the first balance is the starting point the calculated balance is added to.
+            No balances yet. Add the balance of a statement, or import a file that carries one (ABN AMRO, Revolut, Degiro, IBKR):
+            @(Reconciles ? "the first balance is the starting point the calculated balance is added to." : "the cash of each currency counts in the net worth from its last balance.")
         </MudAlert>
     }
     else
     {
-        @if (Valuation?.Value is decimal value)
+        @if (!Reconciles)
         {
-            <MudText Typo="Typo.subtitle1" Class="mb-1">Value of the account</MudText>
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-4">
+                A brokerage account only keeps the real balance of each currency: it has no calculated balance and no reconciliation yet.
+                Its cash and its positions together are its value in the net worth.
+            </MudAlert>
+        }
+
+        @if (Valuation?.CashBalances is { Count: > 0 } cash)
+        {
+            <MudText Typo="Typo.subtitle1" Class="mb-1">Cash by currency</MudText>
             <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
                 <thead>
-                    <tr><th>Real balance (@Valuation.Currency)</th><th>Value in EUR</th><th>Data of</th></tr>
+                    <tr><th>Currency</th><th class="text-right">Real balance</th><th class="text-right">Value in EUR</th><th>Data of</th></tr>
                 </thead>
                 <tbody>
+                    @foreach (AccountCashDto line in cash)
+                    {
+                        <tr>
+                            <td>@line.Currency</td>
+                            <td class="text-right">@AccountAmountFormat.Amount(line.Amount, Account)</td>
+                            <td class="text-right @(line.ValueEur is null ? "mud-text-secondary" : null)">@AccountAmountFormat.CashEur(line)</td>
+                            <td>@line.AsOf.ToString("yyyy-MM-dd")</td>
+                        </tr>
+                    }
                     <tr>
-                        <td>@AccountAmountFormat.Amount(value, Account) @Valuation.Currency</td>
-                        <td>@AccountAmountFormat.Eur(Valuation.ValueEur, Valuation)</td>
-                        <td>@Valuation.AsOf!.Value.ToString("yyyy-MM-dd")</td>
+                        <td><strong>Total</strong></td>
+                        <td></td>
+                        <td class="text-right"><strong>@AccountAmountFormat.CashTotalEur(cash)</strong></td>
+                        <td></td>
                     </tr>
                 </tbody>
             </MudSimpleTable>
@@ -43,7 +61,7 @@
         <MudText Typo="Typo.subtitle1" Class="mb-1">Where it stands on @Balance.AsOf.ToString("yyyy-MM-dd")</MudText>
         <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
             <thead>
-                <tr><th>Currency</th><th>Real balance</th><th>Calculated balance</th><th>Last balance</th><th>Difference</th></tr>
+                <tr><th>Currency</th><th>Real balance</th>@if (Reconciles) {<th>Calculated balance</th>}<th>Last balance</th>@if (Reconciles) {<th>Difference</th>}</tr>
             </thead>
             <tbody>
                 @foreach (CurrencyBalanceDto currency in Balance.Balances)
@@ -51,9 +69,9 @@
                     <tr>
                         <td>@currency.Currency</td>
                         <td>@(currency.RealAmount?.ToString("N2") ?? "—")</td>
-                        <td>@(currency.CalculatedAmount?.ToString("N2") ?? "—")</td>
+                        @if (Reconciles) {<td>@(currency.CalculatedAmount?.ToString("N2") ?? "—")</td>}
                         <td>@(currency.RealDate?.ToString("yyyy-MM-dd") ?? "—")</td>
-                        <td>@(currency.RealAmount is decimal real && currency.CalculatedAmount is decimal calculated ? (real - calculated).ToString("N2") : "—")</td>
+                        @if (Reconciles) {<td>@(currency.RealAmount is decimal real && currency.CalculatedAmount is decimal calculated ? (real - calculated).ToString("N2") : "—")</td>}
                     </tr>
                 }
             </tbody>
@@ -62,19 +80,21 @@
         <MudText Typo="Typo.subtitle1" Class="mb-1">Balances</MudText>
         <MudTable Items="@Balance.Checkpoints" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
             <HeaderContent>
-                <MudTh></MudTh>
+                @if (Reconciles) {<MudTh></MudTh>}
                 <MudTh>Day</MudTh>
                 <MudTh>Curr.</MudTh>
                 <MudTh>Real</MudTh>
-                <MudTh>Calculated</MudTh>
-                <MudTh>Difference</MudTh>
+                @if (Reconciles) {<MudTh>Calculated</MudTh>}
+                @if (Reconciles) {<MudTh>Difference</MudTh>}
                 <MudTh>Origin</MudTh>
                 <MudTh>Note</MudTh>
                 <MudTh>Actions</MudTh>
             </HeaderContent>
             <RowTemplate>
+                @if (Reconciles)
+                {
                 <MudTd DataLabel="Matches">
-                    @if (context.Matches)
+                    @if (context.Matches == true)
                     {
                         <MudTooltip Text="The transactions add up to this balance">
                             <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" aria-label="Matches" />
@@ -87,11 +107,12 @@
                         </MudTooltip>
                     }
                 </MudTd>
+                }
                 <MudTd DataLabel="Day">@context.Date.ToString("yyyy-MM-dd")</MudTd>
                 <MudTd DataLabel="Curr.">@context.Currency</MudTd>
                 <MudTd DataLabel="Real">@context.Amount.ToString("N2")</MudTd>
-                <MudTd DataLabel="Calculated">@context.CalculatedAmount.ToString("N2")</MudTd>
-                <MudTd DataLabel="Difference">@context.Difference.ToString("N2")</MudTd>
+                @if (Reconciles) {<MudTd DataLabel="Calculated">@(context.CalculatedAmount?.ToString("N2") ?? "—")</MudTd>}
+                @if (Reconciles) {<MudTd DataLabel="Difference">@(context.Difference?.ToString("N2") ?? "—")</MudTd>}
                 <MudTd DataLabel="Origin">@context.Origin</MudTd>
                 <MudTd DataLabel="Note">@(context.Note ?? context.SourceRef ?? "—")</MudTd>
                 <MudTd DataLabel="Actions">
@@ -116,4 +137,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<BalanceCheckpointDto> OnEdit { get; set; }
     [Parameter] public EventCallback<BalanceCheckpointDto> OnDelete { get; set; }
+
+    /// <summary>A Brokerage account keeps the real balance only: no calculated balance and no reconciliation.</summary>
+    private bool Reconciles => Account.Kind != "Brokerage";
 }

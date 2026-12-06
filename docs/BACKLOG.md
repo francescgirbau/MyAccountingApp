@@ -237,3 +237,16 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Què**: el detall dels comptes `Funds`/`Brokerage` compta com a «obertes» les opcions amb quantitat neta diferent de zero, i les opcions que ja han expirat sense una pota de tancament (p. ex. les 7 potes IBKR 2026 pendents als pendents operatius) hi surten igualment.
 - **On**: `AccountValuationService.OpenOptionCount`.
 - **Gravetat**: informativa (les opcions no es valoren; només és el recompte de l'avís).
+
+## L'efectiu dels brokers no es reconcilia amb les transaccions (PAT-6B)
+
+- **Què**: els comptes `Brokerage` només tenen saldo real (checkpoints de Degiro, IBKR o manuals); no tenen saldo calculat ni avís `BALANCE_MISMATCH`, perquè els moviments d'efectiu d'un broker (compres, vendes, FX, dividends, comissions) no estan tots al llibre de `Transaction`.
+- **On**: `BalanceService.GetAccountBalance` / `GetMismatchWarnings` (només `Cash`).
+- **Gravetat**: informativa; decisió de producte (PO) si es vol reconciliar i amb quin conjunt de moviments.
+
+## `ToEurConverter` arrodoneix cada conversió a 2 decimals (PAT-6B)
+
+- **Què**: `ToEurConverter.ToEurAsync` fa `Math.Round(amount / rate, 2)` en cada conversió; l'efectiu per moneda i la part pròpia (`ownShare`) es converteixen per separat i després se sumen, de manera que la suma d'arrodoniments pot diferir en cèntims de convertir el total. Contradiu «cap arrodoniment en càlculs intermedis» de CLAUDE.md.
+- **On**: `src/MyAccountingApp.Application/Services/ToEurConverter.cs`, usat per `AccountValuationService`.
+- **Gravetat**: baixa (cèntims).
+
