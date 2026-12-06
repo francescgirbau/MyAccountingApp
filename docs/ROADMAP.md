@@ -58,6 +58,7 @@
 | PAT-4 | feat(valor-eur): valor en EUR de tots els comptes i cripto en custòdia pròpia (ADA a CoinGecko amb `CurrencyApi:CoinGeckoCoins`, `Currencies.ADA`, comptes `Crypto` amb la quantitat de monedes a mà com a checkpoints, `ValueEur`/`OwnShareEur`/`EurReason` a `AccountValuationService`, panell de quantitats i EUR a Accounts) | 🟡 PR obert |
 | PAT-2B | fix(importadors): el sentit de les transferències el decideix el signe de l'import (negatiu → `TRANSFER`, positiu → `DEPOSIT`) a ABN AMRO, MyInvestor, SelfBank, Degiro i els CSV genèrics; les dades ja importades no es toquen (es corregiran amb la recàrrega final, REF-1) | 🟡 PR obert |
 | PAT-5 | feat(patrimoni): pantalla Net worth (`/net-worth`, `GET /api/net-worth?asOf=`): patrimoni net en EUR a data d'avui, per classe (Cash, Investments, Crypto, Property, Debts) i per compte amb la data de les dades i l'avís de dades antigues (> 45 dies) o comptes que no sumen; la línia d'Inversions és provisional (valor de mercat del portfolio, posicions sense preu al cost) | 🟡 PR obert |
+| UI-2 | fix(usabilitat): 401 → `/unlock` sense error i tornada a la pàgina d'origen (un sol handler); noms dels mesos al filtre de Transactions (i anys a Reports: variable de bucle capturada); regles de compte editables i reordenables (`PUT /api/accounts/rules/order`, ordre = ordre de l'array, compatible amb fitxers antics); scroll automàtic al preview d'Import i avís que diu on és el botó | 🟡 PR obert |
 
 ## Llegenda
 
@@ -72,5 +73,5 @@
 ## Pendents operatius (fora del codi)
 
 - **Opcions IBKR 2026**: quan es descarregui el fitxer anual, crear-hi les 7 potes obertes que falten (totes ja expirades) i revisar-lo en sola lectura.
-- **Vault bloquejat**: neteja del 401 sorollós (capturar-lo i deixar que el handler redirigeixi a `/unlock`) — acceptada, ajornada.
+- ~~**Vault bloquejat**: neteja del 401 sorollós~~ — fet (UI-2): el handler HTTP porta qualsevol 401 a `/unlock?returnUrl=…` sense errors.
 - **IBKR legacy 2022–2025**: replantejar l'execució del fix (deixar-ho com està i importar només 2026, o esborrar i re-importar des de Settings).

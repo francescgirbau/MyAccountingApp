@@ -108,6 +108,25 @@ public class AccountEndpointsTests
     }
 
     [Fact]
+    public async Task Rules_Reorder_PutsTheRulesInTheGivenOrder_AndRefusesAListThatIsNotEveryRuleOnce()
+    {
+        using ApiWebApplicationFactory factory = new();
+        HttpClient client = factory.CreateClient();
+        Guid accountId = await CreateAccountAsync(client);
+        Guid first = (await ReadAsync(await client.PostAsJsonAsync("/api/accounts/rules", new { pattern = "A*", accountId }))).GetProperty("id").GetGuid();
+        Guid second = (await ReadAsync(await client.PostAsJsonAsync("/api/accounts/rules", new { pattern = "B*", accountId }))).GetProperty("id").GetGuid();
+
+        HttpResponseMessage reordered = await client.PutAsJsonAsync("/api/accounts/rules/order", new { ruleIds = new[] { second, first } });
+
+        Assert.Equal(HttpStatusCode.OK, reordered.StatusCode);
+        Assert.Equal(new[] { second, first }, (await ReadAsync(reordered)).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()));
+        Assert.Equal(new[] { second, first }, (await ReadAsync(await client.GetAsync("/api/accounts/rules"))).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/accounts/rules/order", new { ruleIds = new[] { first } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync("/api/accounts/rules/order", new { ruleIds = new[] { first, Guid.NewGuid() } })).StatusCode);
+        Assert.Equal(new[] { second, first }, (await ReadAsync(await client.GetAsync("/api/accounts/rules"))).EnumerateArray().Select(r => r.GetProperty("id").GetGuid()));
+    }
+
+    [Fact]
     public async Task Rules_AnswerBadRequest_ForAnEmptyPatternOrAnUnknownAccount_AndNotFound_ForUnknownRules()
     {
         using ApiWebApplicationFactory factory = new();

@@ -18,6 +18,12 @@ public sealed record AccountFormValue(
 /// <summary>A pattern assigned to an account, emitted by the assign dialog.</summary>
 public sealed record AccountAssignValue(string Source, string Pattern, Guid AccountId);
 
+/// <summary>A request to move a rule one place; <see cref="Offset"/> is -1 to move it up (stronger) and +1 to move it down.</summary>
+public sealed record AccountRuleMove(Guid RuleId, int Offset);
+
+/// <summary>The new pattern and account of an existing rule, emitted by the rule edit dialog.</summary>
+public sealed record AccountRuleEditValue(Guid RuleId, string Pattern, Guid AccountId);
+
 /// <summary>The kinds an account can have, in the order the form shows them.</summary>
 public static class AccountKinds
 {

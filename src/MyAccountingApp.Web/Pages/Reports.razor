@@ -1,4 +1,4 @@
-@page "/reports"
+﻿@page "/reports"
 @page "/reports/{Year:int}"
 @inject HttpClient Http
 @inject NavigationManager Navigation
@@ -14,7 +14,9 @@
                        Value="Year ?? DateTime.Today.Year" ValueChanged="@(y => NavigateToYear(y))">
                 @for (int y = DateTime.Today.Year; y >= DateTime.Today.Year - 10; y--)
                 {
-                    <MudSelectItem T="int" Value="@y">@y</MudSelectItem>
+                    // The item is rendered after the loop ends: it must not capture the loop variable itself.
+                    int year = y;
+                    <MudSelectItem T="int" Value="@year">@year</MudSelectItem>
                 }
             </MudSelect>
         </MudItem>

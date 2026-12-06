@@ -93,9 +93,9 @@
                     Navigation.NavigateTo("/setup");
                 }
             }
-            else if (!status.IsUnlocked && !IsOnAuthPage("/unlock") && !IsOnAuthPage("/setup"))
+            else if (!status.IsUnlocked && !UnlockRedirect.IsAuthPage(Navigation.ToBaseRelativePath(Navigation.Uri)))
             {
-                Navigation.NavigateTo("/unlock");
+                Navigation.NavigateTo(UnlockRedirect.BuildUnlockUrl(Navigation.ToBaseRelativePath(Navigation.Uri)));
             }
         }
         catch

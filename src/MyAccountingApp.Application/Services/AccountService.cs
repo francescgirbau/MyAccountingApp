@@ -146,6 +146,28 @@ public sealed class AccountService : IAccountService
         return updated is null ? null : ToDto(updated);
     }
 
+    public IReadOnlyList<SourceRuleDto> ReorderRules(IReadOnlyList<Guid> ruleIds)
+    {
+        ArgumentNullException.ThrowIfNull(ruleIds);
+        List<SourceRuleDto> reordered = new();
+        this._accounts.Modify(book =>
+        {
+            // The whole list is required, so that an order read before another change is refused instead of dropping or hiding a rule.
+            if (ruleIds.Count != book.Rules.Count || ruleIds.Distinct().Count() != ruleIds.Count || book.Rules.Any(r => !ruleIds.Contains(r.Id)))
+            {
+                throw new ArgumentException("The order must list every existing rule exactly once.", nameof(ruleIds));
+            }
+
+            Dictionary<Guid, SourceRule> byId = book.Rules.ToDictionary(r => r.Id);
+            bool changed = !book.Rules.Select(r => r.Id).SequenceEqual(ruleIds);
+            book.Rules.Clear();
+            book.Rules.AddRange(ruleIds.Select(id => byId[id]));
+            reordered.AddRange(book.Rules.Select(ToDto));
+            return changed;
+        });
+        return reordered;
+    }
+
     public bool DeleteRule(Guid id)
     {
         bool deleted = false;

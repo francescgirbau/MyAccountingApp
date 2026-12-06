@@ -2,17 +2,27 @@
     <ToolBarContent>
         <MudText Typo="Typo.subtitle1">@Rules.Count rules</MudText>
         <MudSpacer />
-        <MudText Typo="Typo.caption" Class="mud-text-secondary">A row belongs to the account of the first rule that matches its source.</MudText>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">A row belongs to the account of the first rule that matches its source: the order matters, the top rule wins.</MudText>
     </ToolBarContent>
     <HeaderContent>
+        <MudTh>#</MudTh>
         <MudTh>Pattern</MudTh>
         <MudTh>Account</MudTh>
         <MudTh>Actions</MudTh>
     </HeaderContent>
     <RowTemplate>
+        <MudTd DataLabel="#">@(Position(context.Id))</MudTd>
         <MudTd DataLabel="Pattern">@context.Pattern</MudTd>
         <MudTd DataLabel="Account">@AccountName(context.AccountId)</MudTd>
         <MudTd DataLabel="Actions">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowUpward" Size="Size.Small" aria-label="Move rule up" title="Move up (stronger)"
+                           Disabled="@(!RuleOrder.CanMove(_ids, context.Id, -1))"
+                           OnClick="@(() => OnMove.InvokeAsync(new AccountRuleMove(context.Id, -1)))" />
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowDownward" Size="Size.Small" aria-label="Move rule down" title="Move down (weaker)"
+                           Disabled="@(!RuleOrder.CanMove(_ids, context.Id, 1))"
+                           OnClick="@(() => OnMove.InvokeAsync(new AccountRuleMove(context.Id, 1)))" />
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit rule"
+                           OnClick="@(() => OnEdit.InvokeAsync(context))" />
             <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete rule"
                            OnClick="@(() => OnDelete.InvokeAsync(context))" />
         </MudTd>
@@ -26,6 +36,15 @@
     [Parameter] public IReadOnlyList<SourceRuleDto> Rules { get; set; } = new List<SourceRuleDto>();
     [Parameter] public IReadOnlyList<AccountDto> Accounts { get; set; } = new List<AccountDto>();
     [Parameter] public EventCallback<SourceRuleDto> OnDelete { get; set; }
+    [Parameter] public EventCallback<SourceRuleDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<AccountRuleMove> OnMove { get; set; }
+
+    private List<Guid> _ids = new();
+
+    protected override void OnParametersSet() =>
+        _ids = Rules.Select(r => r.Id).ToList();
+
+    private int Position(Guid id) => _ids.IndexOf(id) + 1;
 
     private string AccountName(Guid accountId) =>
         Accounts.FirstOrDefault(a => a.Id == accountId)?.Name ?? "—";

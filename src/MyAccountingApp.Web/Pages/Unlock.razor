@@ -33,6 +33,9 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
     private string _password = string.Empty;
     private string? _error;
     private bool _busy;
@@ -53,7 +56,7 @@ else
             }
             else if (status.IsUnlocked)
             {
-                Navigation.NavigateTo("/");
+                Navigation.NavigateTo(UnlockRedirect.ResolveReturnUrl(ReturnUrl));
             }
         }
         finally
@@ -85,7 +88,7 @@ else
             HttpResponseMessage response = await Http.PostAsJsonAsync("/api/auth/unlock", new { password = this._password });
             if (response.IsSuccessStatusCode)
             {
-                Navigation.NavigateTo("/", forceLoad: true);
+                Navigation.NavigateTo(UnlockRedirect.ResolveReturnUrl(ReturnUrl), forceLoad: true);
             }
             else
             {

@@ -12,6 +12,10 @@ public sealed record SaveAccountRequest(
     string? Notes = null,
     Guid? LoanId = null);
 
+/// <summary>The new order of precedence of the rules: every existing rule exactly once, the first one wins.</summary>
+public sealed record ReorderRulesRequest(
+    IReadOnlyList<Guid> RuleIds);
+
 /// <summary>A rule assigning every row whose source matches the pattern to an account.</summary>
 public sealed record SaveSourceRuleRequest(
     string Pattern,
