@@ -94,7 +94,9 @@ public sealed class ImportServiceCashIdempotencyTests : IDisposable
 
         Assert.Equal(3, this._transactions.GetAll().Count());
         Assert.Equal(3, result.Transactions.Count);
-        Assert.Equal(new[] { (2, 0), (1, 1) }, result.Files.OrderBy(f => f.Source).Select(f => (f.New, f.Existing)));
+
+        // Which file owns the overlap depends on the order the files are read in, which is not fixed.
+        Assert.Equal(new[] { (1, 1), (2, 0) }, result.Files.Select(f => (f.New, f.Existing)).Order());
     }
 
     [Fact]
