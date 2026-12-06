@@ -1,0 +1,26 @@
+@using System.Globalization
+<MudSimpleTable Dense="true" Outlined="true" Class="my-2">
+    <thead>
+        <tr>
+            <th>Cash</th>
+            <th class="text-right">Balance</th>
+            <th class="text-right">Value (EUR)</th>
+            <th>Data of</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (AccountCashDto cash in Line.CashBalances ?? Array.Empty<AccountCashDto>())
+        {
+            <tr>
+                <td>@cash.Currency</td>
+                <td class="text-right">@cash.Amount.ToString("N2", CultureInfo.CurrentCulture)</td>
+                <td class="text-right @(cash.ValueEur is null ? "mud-text-secondary" : null)">@AccountAmountFormat.CashEur(cash)</td>
+                <td>@cash.AsOf.ToString("yyyy-MM-dd")</td>
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    [Parameter] public NetWorthLineDto Line { get; set; } = default!;
+}

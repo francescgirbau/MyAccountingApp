@@ -95,14 +95,24 @@ public static class NetWorthDisplay
             notes.Add($"{investments.PositionsWithoutValue} {(investments.PositionsWithoutValue == 1 ? "position has" : "positions have")} no price and no exchange rate to convert the cost: not counted.");
         }
 
-        notes.Add("The cash held inside the brokers is not included yet.");
         return notes;
     }
 
-    /// <summary>Tells whether a line has positions to show in a detail.</summary>
+    /// <summary>Tells whether a line has a detail to show: positions, or the cash of each currency.</summary>
     /// <param name="line">The line.</param>
-    /// <returns>True for a Funds or Brokerage account and for the investments without an account.</returns>
-    public static bool HasDetail(NetWorthLineDto line) => line.Positions is not null;
+    /// <returns>True for a Funds, Brokerage or Cash account and for the investments without an account.</returns>
+    public static bool HasDetail(NetWorthLineDto line) => line.Positions is not null || line.CashBalances is { Count: > 0 };
+
+    /// <summary>Warns that some currency of the cash of a line has no exchange rate, so that part does not add up.</summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The warning, or null when every currency of the cash is counted.</returns>
+    public static string? PartialCashWarning(NetWorthLineDto line)
+    {
+        int missing = line.CashBalances?.Count(c => c.ValueEur is null) ?? 0;
+        return missing == 0
+            ? null
+            : $"{missing} {(missing == 1 ? "currency has" : "currencies have")} no exchange rate: that cash is not counted.";
+    }
 
     /// <summary>Gives a key that tells a line from the others, the one without an account too.</summary>
     /// <param name="line">The line.</param>

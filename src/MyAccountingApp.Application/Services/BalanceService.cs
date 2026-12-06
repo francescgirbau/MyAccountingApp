@@ -30,7 +30,8 @@ public sealed class BalanceService : IBalanceService
     public AccountBalanceDto? GetAccountBalance(Guid accountId, DateTime asOf)
     {
         AccountBook book = this._accounts.Get();
-        if (book.Accounts.All(a => a.Id != accountId))
+        Account? account = book.Accounts.FirstOrDefault(a => a.Id == accountId);
+        if (account is null)
         {
             return null;
         }
@@ -49,15 +50,21 @@ public sealed class BalanceService : IBalanceService
                     currency,
                     real?.Amount,
                     real?.Date,
-                    BalanceCalculator.Calculated(checkpoints, movements, currency, asOf));
+                    HasCalculatedBalance(account) ? BalanceCalculator.Calculated(checkpoints, movements, currency, asOf) : null);
             })
             .ToList();
 
-        return new AccountBalanceDto(
-            accountId,
-            asOf.Date,
-            balances,
-            BalanceCalculator.Evaluate(checkpoints, movements).Select(ToDto).ToList());
+        // A Brokerage account keeps its real balance only: its cash movements are not reconciled yet (see HasCalculatedBalance).
+        List<BalanceCheckpointDto> dtos = HasCalculatedBalance(account)
+            ? BalanceCalculator.Evaluate(checkpoints, movements).Select(ToDto).ToList()
+            : checkpoints
+                .OrderBy(c => c.Date)
+                .ThenBy(c => c.Currency, StringComparer.Ordinal)
+                .ThenBy(c => c.Origin)
+                .Select(c => new BalanceCheckpointDto(c.Id, c.AccountId, c.Date, c.Amount, c.Currency, c.Origin.ToString(), c.SourceRef, c.Note, null, null, null))
+                .ToList();
+
+        return new AccountBalanceDto(accountId, asOf.Date, balances, dtos);
     }
 
     public BalanceCheckpointDto? CreateCheckpoint(Guid accountId, SaveBalanceCheckpointRequest request)
@@ -170,7 +177,7 @@ public sealed class BalanceService : IBalanceService
             return new BalanceImportDto(source, "NoAccount", null, readings.Count, 0, 0, first, last);
         }
 
-        if (account.Kind != AccountKind.Cash)
+        if (account.Kind != AccountKind.Cash && account.Kind != AccountKind.Brokerage)
         {
             return new BalanceImportDto(source, "NotCash", account.Name, readings.Count, 0, 0, first, last);
         }
@@ -203,7 +210,13 @@ public sealed class BalanceService : IBalanceService
     public void EnsureReadable() => _ = this._balances.GetAll();
 
     /// <summary>
-    /// Cash accounts keep balances in any currency. A property, a liability or a crypto account keeps values typed in
+    /// Only a Cash account has a calculated balance and a reconciliation. A Brokerage account keeps the real cash it holds, per
+    /// currency, but its movements are not reconciled against it yet.
+    /// </summary>
+    private static bool HasCalculatedBalance(Account account) => account.Kind == AccountKind.Cash;
+
+    /// <summary>
+    /// Cash and Brokerage accounts keep balances in any currency. A property, a liability or a crypto account keeps values typed in
     /// (a crypto account, the quantity of coins), in its own currency, unless it follows a loan, whose capital is read
     /// from the loans module. Other kinds keep none yet.
     /// </summary>
@@ -212,6 +225,7 @@ public sealed class BalanceService : IBalanceService
         switch (account.Kind)
         {
             case AccountKind.Cash:
+            case AccountKind.Brokerage:
                 return;
             case AccountKind.Property:
             case AccountKind.Liability:
@@ -228,7 +242,7 @@ public sealed class BalanceService : IBalanceService
 
                 return;
             default:
-                throw new ArgumentException("Balances are only kept for cash accounts, properties, liabilities and crypto accounts.", nameof(account));
+                throw new ArgumentException("Balances are only kept for cash and brokerage accounts, properties, liabilities and crypto accounts.", nameof(account));
         }
     }
 

@@ -69,18 +69,18 @@ public sealed class NetWorthDisplayTests : IDisposable
     }
 
     [Fact]
-    public void InvestmentNotes_AlwaysSayTheBrokerCashIsMissing_AndCountThePositionsAtCost()
+    public void InvestmentNotes_AreEmptyWithoutPositionsAtCost_AndCountThem()
     {
         IReadOnlyList<string> only = NetWorthDisplay.InvestmentNotes(null);
         IReadOnlyList<string> one = NetWorthDisplay.InvestmentNotes(new NetWorthInvestmentsDto(800m, 300m, 1, 0));
         IReadOnlyList<string> many = NetWorthDisplay.InvestmentNotes(new NetWorthInvestmentsDto(800m, 1300m, 2, 1));
 
-        Assert.Equal(new[] { "The cash held inside the brokers is not included yet." }, only);
+        Assert.Empty(only);
         Assert.Equal("1 position valued at cost (300.00 €), as they have no price.", one[0]);
-        Assert.Equal(2, one.Count);
+        Assert.Single(one);
         Assert.Equal("2 positions valued at cost (1,300.00 €), as they have no price.", many[0]);
         Assert.Equal("1 position has no price and no exchange rate to convert the cost: not counted.", many[1]);
-        Assert.Equal(3, many.Count);
+        Assert.Equal(2, many.Count);
     }
 
     [Fact]
@@ -90,6 +90,20 @@ public sealed class NetWorthDisplayTests : IDisposable
         Assert.Equal("1 account does not add up (no value or no exchange rate).", NetWorthDisplay.Warning(Result(1, 0)));
         Assert.Equal("2 accounts have data older than 45 days.", NetWorthDisplay.Warning(Result(0, 2)));
         Assert.Equal("2 accounts do not add up (no value or no exchange rate); 1 account has data older than 45 days.", NetWorthDisplay.Warning(Result(2, 1)));
+    }
+
+    [Fact]
+    public void Detail_AlsoShowsTheCashOfACashAccount_AndWarnsAboutACurrencyWithoutRate()
+    {
+        AccountCashDto counted = new("EUR", 100m, new DateTime(2026, 1, 1), 100m, 100m, null);
+        AccountCashDto lost = new("GBP", 80m, new DateTime(2026, 1, 1), null, null, "NoFxRate");
+        NetWorthLineDto allCounted = new(Guid.NewGuid(), "Revolut", "Cash", "EUR", 100m, 100m, 100m, null, null, false, null, null, 0, new[] { counted });
+        NetWorthLineDto partial = new(Guid.NewGuid(), "Revolut", "Cash", "EUR", 100m, 100m, 100m, null, null, false, null, null, 0, new[] { counted, lost });
+
+        Assert.True(NetWorthDisplay.HasDetail(partial));
+        Assert.Null(NetWorthDisplay.PartialCashWarning(allCounted));
+        Assert.Null(NetWorthDisplay.PartialCashWarning(Line()));
+        Assert.Equal("1 currency has no exchange rate: that cash is not counted.", NetWorthDisplay.PartialCashWarning(partial));
     }
 
     [Fact]

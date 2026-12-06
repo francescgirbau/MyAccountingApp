@@ -14,6 +14,7 @@ namespace MyAccountingApp.Application.Tests.Services;
 public sealed class BalanceServiceTests : IDisposable
 {
     private const string AbnHeader = "accountNumber,mutationcode,transactiondate,valuedate,startsaldo,endsaldo,amount,description";
+    private const string DegiroHeader = "Fecha,Hora,Fecha valor,Producto,ISIN,Descripción,Tipo,Variación,,Saldo,,ID Orden";
 
     private readonly string _directory = Directory.CreateTempSubdirectory("balance-service-").FullName;
     private readonly FakeAccountRepository _accounts = new();
@@ -144,8 +145,8 @@ public sealed class BalanceServiceTests : IDisposable
 
         List<BalanceCheckpointDto> checkpoints = this.BalanceOf(this._abn.Id, new DateTime(2025, 4, 1)).Checkpoints;
 
-        Assert.Equal(new[] { true, true, false }, checkpoints.Select(c => c.Matches));
-        Assert.Equal(new[] { 1000.00m, 1090.25m, 1090.25m }, checkpoints.Select(c => c.CalculatedAmount));
+        Assert.Equal(new bool?[] { true, true, false }, checkpoints.Select(c => c.Matches));
+        Assert.Equal(new decimal?[] { 1000.00m, 1090.25m, 1090.25m }, checkpoints.Select(c => c.CalculatedAmount));
         Assert.Equal(109.75m, checkpoints[2].Difference);
     }
 
@@ -172,9 +173,11 @@ public sealed class BalanceServiceTests : IDisposable
     }
 
     [Fact]
-    public void CreateCheckpoint_Throws_ForAnAccountThatIsNotCash()
+    public void CreateCheckpoint_Throws_ForAnAccountThatCannotKeepBalances()
     {
-        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(this._broker.Id, Request(new DateTime(2025, 1, 31), 1m)));
+        Account funds = this.AddAccount(AccountKind.Funds);
+
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(funds.Id, Request(new DateTime(2025, 1, 31), 1m)));
         Assert.Empty(this._balances.GetAll());
     }
 
@@ -203,12 +206,10 @@ public sealed class BalanceServiceTests : IDisposable
         Assert.Single(this._balances.GetAll());
     }
 
-    [Theory]
-    [InlineData(AccountKind.Funds)]
-    [InlineData(AccountKind.Brokerage)]
-    public void CreateCheckpoint_Throws_ForTheKindsThatHaveNoValuesYet(AccountKind kind)
+    [Fact]
+    public void CreateCheckpoint_Throws_ForAFundsAccount()
     {
-        Account account = this.AddAccount(kind);
+        Account account = this.AddAccount(AccountKind.Funds);
 
         Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(account.Id, Request(new DateTime(2026, 1, 1), 1m)));
         Assert.Empty(this._balances.GetAll());
@@ -409,6 +410,125 @@ public sealed class BalanceServiceTests : IDisposable
         Assert.Empty(this.Service.GetMismatchWarnings());
     }
 
+    private string WriteDegiro(string name)
+    {
+        string path = Path.Combine(this._directory, name);
+        string[] lines =
+        {
+            DegiroHeader,
+            "03-02-2025,10:15,03-02-2025,,,Ingreso,,EUR,\"100,00\",EUR,\"1.234,56\",",
+            "03-02-2025,09:00,03-02-2025,FICT CORP,US0000000001,Dividendo,,USD,\"5,00\",USD,\"210,50\",",
+            "02-02-2025,15:30,02-02-2025,,,Comisión,,EUR,\"-1,00\",EUR,\"1.134,56\",",
+        };
+        File.WriteAllLines(path, lines);
+        return path;
+    }
+
+    private string WriteIbkr(string name)
+    {
+        string path = Path.Combine(this._directory, name);
+        string[] lines =
+        {
+            "Statement,Header,Field Name,Field Value\n",
+            "Statement,Data,Period,\"January 1, 2024 - December 31, 2024\"\n",
+            "Cash Report,Header,Currency Summary,Currency,Total,Securities\n",
+            "Cash Report,Data,Ending Cash,EUR,100.00,100.00\n",
+            "Cash Report,Data,Ending Cash,USD,50.00,50.00\n",
+            "Cash Report,Data,Ending Cash,Base Currency Summary,145.00,145.00\n",
+        };
+        File.WriteAllText(path, string.Concat(lines));
+        return path;
+    }
+
+    [Fact]
+    public void CreateCheckpoint_KeepsTheCashOfABrokerageAccountInAnyCurrency()
+    {
+        BalanceCheckpointDto eur = this.Created(this._broker.Id, Request(new DateTime(2025, 1, 31), 120.5m, note: "Trade Republic"));
+        BalanceCheckpointDto usd = this.Created(this._broker.Id, Request(new DateTime(2025, 1, 31), 30m, "USD"));
+
+        Assert.Equal(("Manual", "EUR", 120.5m), (eur.Origin, eur.Currency, eur.Amount));
+        Assert.Equal("USD", usd.Currency);
+        Assert.Equal(2, this._balances.GetAll().Count);
+    }
+
+    [Fact]
+    public void GetAccountBalance_OfABrokerageAccount_HasTheRealBalanceOnly_NoCalculatedBalanceNorDifference()
+    {
+        this._transactions.AddOrUpdate(Tx("Degiro_2025.csv", new DateTime(2025, 2, 1), 100m, TransactionCategory.EXPENSE));
+        this.Created(this._broker.Id, Request(new DateTime(2025, 1, 31), 1000m));
+        this.Created(this._broker.Id, Request(new DateTime(2025, 2, 28), 5m));
+
+        AccountBalanceDto balance = this.BalanceOf(this._broker.Id, new DateTime(2025, 3, 1));
+
+        CurrencyBalanceDto eur = Assert.Single(balance.Balances);
+        Assert.Equal((5m, null), (eur.RealAmount, eur.CalculatedAmount));
+        Assert.All(balance.Checkpoints, c => Assert.Equal((null, null, null), (c.CalculatedAmount, c.Difference, c.Matches)));
+        Assert.Equal(new[] { 1000m, 5m }, balance.Checkpoints.Select(c => c.Amount));
+        Assert.Empty(this.Service.GetMismatchWarnings());
+    }
+
+    [Fact]
+    public async Task ImportFileAsync_StoresTheLastDegiroBalanceOfEachDayAndCurrency_ForABrokerageAccount()
+    {
+        string file = this.WriteDegiro("Degiro_2025.csv");
+
+        BalanceImportDto result = await this.Imported(file, "Degiro_2025.csv", dryRun: false);
+
+        Assert.Equal(("Ready", "Degiro", 3, 3, 0), (result.Status, result.AccountName, result.Readings, result.New, result.Existing));
+        Assert.Equal(new DateTime(2025, 2, 2), result.FirstDate);
+        Assert.Equal(new DateTime(2025, 2, 3), result.LastDate);
+        Assert.Equal(
+            new (string, DateTime, decimal)[] { ("EUR", new DateTime(2025, 2, 2), 1134.56m), ("EUR", new DateTime(2025, 2, 3), 1234.56m), ("USD", new DateTime(2025, 2, 3), 210.50m) },
+            this._balances.GetAll().OrderBy(c => c.Currency, StringComparer.Ordinal).ThenBy(c => c.Date).Select(c => (c.Currency, c.Date, c.Amount)));
+        Assert.All(this._balances.GetAll(), c => Assert.Equal((this._broker.Id, BalanceOrigin.Csv, "Degiro_2025.csv"), (c.AccountId, c.Origin, c.SourceRef)));
+        Assert.Empty(this._transactions.GetAll());
+    }
+
+    [Fact]
+    public async Task ImportFileAsync_OfTheSameBrokerFileTwice_DoesNotDuplicateAnything()
+    {
+        string degiro = this.WriteDegiro("Degiro_2025.csv");
+        await this.Imported(degiro, "Degiro_2025.csv", dryRun: false);
+
+        BalanceImportDto preview = await this.Imported(degiro, "Degiro_2025.csv", dryRun: true);
+        BalanceImportDto again = await this.Imported(degiro, "Degiro_2025.csv", dryRun: false);
+
+        Assert.Equal((0, 3), (preview.New, preview.Existing));
+        Assert.Equal((0, 3), (again.New, again.Existing));
+        Assert.Equal(3, this._balances.GetAll().Count);
+    }
+
+    [Fact]
+    public async Task ImportFileAsync_StoresTheIbkrEndingCashPerCurrencyAtTheEndOfThePeriod_AndDoesNotDuplicateIt()
+    {
+        this._accounts.Modify(book =>
+        {
+            book.Rules.Add(new SourceRule(Guid.NewGuid(), "U8997440_*.csv", this._broker.Id));
+            return true;
+        });
+        string file = this.WriteIbkr("U8997440_2024_2024.csv");
+
+        BalanceImportDto first = await this.Imported(file, "U8997440_2024_2024.csv", dryRun: false);
+        BalanceImportDto second = await this.Imported(file, "U8997440_2024_2024.csv", dryRun: false);
+
+        Assert.Equal(("Ready", 2, 0), (first.Status, first.New, second.New));
+        Assert.Equal(
+            new (string, DateTime, decimal)[] { ("EUR", new DateTime(2024, 12, 31), 100m), ("USD", new DateTime(2024, 12, 31), 50m) },
+            this._balances.GetAll().OrderBy(c => c.Currency, StringComparer.Ordinal).Select(c => (c.Currency, c.Date, c.Amount)));
+    }
+
+    [Fact]
+    public async Task ImportFileAsync_OfABrokerFile_DoesNotTouchAManualBalanceOfTheSameDay()
+    {
+        this.Created(this._broker.Id, Request(new DateTime(2025, 2, 3), 77m));
+
+        BalanceImportDto result = await this.Imported(this.WriteDegiro("Degiro_2025.csv"), "Degiro_2025.csv", dryRun: false);
+
+        Assert.Equal(3, result.New);
+        Assert.Equal(4, this._balances.GetAll().Count);
+        Assert.Equal(1, this._balances.GetAll().Count(c => c.Origin == BalanceOrigin.Manual));
+    }
+
     [Fact]
     public void GetMismatchWarnings_ReportsTheAccountsOfEachCurrencySeparately_AndSkipsAccountsThatAreNotCash()
     {
@@ -528,13 +648,19 @@ public sealed class BalanceServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ImportFileAsync_StoresNothing_WhenTheAccountOfTheFileIsNotCash()
+    public async Task ImportFileAsync_StoresNothing_WhenTheAccountOfTheFileIsNeitherCashNorBrokerage()
     {
+        Account funds = this.AddAccount(AccountKind.Funds);
+        this._accounts.Modify(book =>
+        {
+            book.Rules.Add(new SourceRule(Guid.NewGuid(), "Fund_*.csv", funds.Id));
+            return true;
+        });
         string file = this.WriteAbn("ABN_x.csv", "NL00FICT0123456789,EUR,20250102,20250102,1000.00,950.00,-50.00,Shop");
 
-        BalanceImportDto result = await this.Imported(file, "Degiro_2025.csv", dryRun: false);
+        BalanceImportDto result = await this.Imported(file, "Fund_2025.csv", dryRun: false);
 
-        Assert.Equal(("NotCash", "Degiro", 0), (result.Status, result.AccountName, result.New));
+        Assert.Equal(("NotCash", "Funds", 0), (result.Status, result.AccountName, result.New));
         Assert.Empty(this._balances.GetAll());
     }
 
@@ -586,7 +712,7 @@ public sealed class BalanceServiceTests : IDisposable
             transactions.Select(t => t.Category));
         List<BalanceCheckpointDto> checkpoints = this.BalanceOf(this._abn.Id, new DateTime(2025, 1, 31)).Checkpoints;
         Assert.Equal(new[] { 950.00m, 850.00m }, checkpoints.Select(c => c.Amount));
-        Assert.Equal(new[] { 950.00m, 850.00m }, checkpoints.Select(c => c.CalculatedAmount));
+        Assert.Equal(new decimal?[] { 950.00m, 850.00m }, checkpoints.Select(c => c.CalculatedAmount));
         Assert.All(checkpoints, c => Assert.True(c.Matches));
         Assert.Empty(this.Service.GetMismatchWarnings());
     }

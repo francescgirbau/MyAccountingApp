@@ -119,7 +119,7 @@ public sealed class NetWorthQuery : INetWorthQuery
         // The positions have a value only today: on another day the investment accounts say so, they are not "without value".
         string? reason = valuation.OwnShareEur is not null
             ? null
-            : valuation.Value is not null ? valuation.EurReason ?? NoFxRateReason : IsInvestment(account) ? OnlyAvailableTodayReason : NoValueReason;
+            : valuation.Source != AccountValuationService.NoSource ? valuation.EurReason ?? NoFxRateReason : IsInvestment(account) ? OnlyAvailableTodayReason : NoValueReason;
         return new NetWorthLineDto(
             account.Id,
             account.Name,
@@ -133,7 +133,8 @@ public sealed class NetWorthQuery : INetWorthQuery
             ageDays > StaleAfterDays,
             reason,
             valuation.Positions,
-            valuation.OpenOptionCount);
+            valuation.OpenOptionCount,
+            valuation.CashBalances);
     }
 
     private static NetWorthLineDto UnassignedLine(UnassignedInvestmentsDto left, DateTime day)

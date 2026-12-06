@@ -227,20 +227,23 @@ public sealed class AccountValuationServiceTests
         this.Entry(usdOnly, new DateTime(2025, 1, 31), 80m, currency: "USD", origin: BalanceOrigin.Csv);
 
         Assert.Equal("none", (await this.ValueAsync(abn, new DateTime(2025, 1, 30))).Source);
-        Assert.Equal("none", (await this.ValueAsync(usdOnly, new DateTime(2025, 6, 1))).Source);
+
+        // A balance in another currency is a value too (PAT-6B): the value in the currency of the account is empty, the cash is not.
+        AccountValuationDto other = await this.ValueAsync(usdOnly, new DateTime(2025, 6, 1));
+        Assert.Equal(("checkpoint", null), (other.Source, other.Value));
+        Assert.Equal("USD", Assert.Single(other.CashBalances!).Currency);
     }
 
-    [Theory]
-    [InlineData(AccountKind.Funds)]
-    [InlineData(AccountKind.Brokerage)]
-    public async Task InvestmentAccounts_TakeTheirValueFromThePositions_NeverFromCheckpoints(AccountKind kind)
+    [Fact]
+    public async Task FundsAccount_TakesItsValueFromThePositions_NeverFromCheckpoints()
     {
-        Account account = this.Add(kind, ownership: 50m);
+        Account account = this.Add(AccountKind.Funds, ownership: 50m);
         this.Entry(account, new DateTime(2025, 1, 31), 1000m);
 
         AccountValuationDto valuation = await this.ValueAsync(account, DateTime.Today);
 
         Assert.Equal((AccountValuationService.PositionsSource, 0m, 0m, 1), (valuation.Source, valuation.Value, valuation.OwnShare, valuation.Sign));
+        Assert.Null(valuation.CashBalances);
     }
 
     [Fact]
@@ -547,6 +550,149 @@ public sealed class AccountValuationServiceTests
         // Without the broker counted on its own, its lots are left too: 200 + 60.
         Assert.Equal(260m, notCounted!.ValueEur);
         Assert.Null(past);
+    }
+
+    [Fact]
+    public async Task Cash_ConvertsTheLastBalanceOfEveryCurrencyUpToTheDay_AtTheRateOfTheDay()
+    {
+        // USD: the last up to the day is 500 (not 250, older, nor 9999, after the day). 500 / 1.25 = 400. EUR 1000. Total 1400.
+        this.Rates(new DateTime(2025, 3, 15), (Currencies.USD, 1.25m));
+        Account revolut = this.Add(AccountKind.Cash);
+        this.Entry(revolut, new DateTime(2025, 2, 28), 1000m, origin: BalanceOrigin.Csv);
+        this.Entry(revolut, new DateTime(2025, 2, 1), 250m, currency: "USD", origin: BalanceOrigin.Csv);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 500m, currency: "USD", origin: BalanceOrigin.Csv);
+        this.Entry(revolut, new DateTime(2025, 4, 1), 9999m, currency: "USD", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(revolut, new DateTime(2025, 3, 15));
+
+        Assert.Equal((1000m, 1400m, 1400m, null), (valuation.Value, valuation.ValueEur, valuation.OwnShareEur, valuation.EurReason));
+        Assert.Equal(new DateTime(2025, 3, 1), valuation.AsOf);
+        Assert.Equal(
+            new (string, decimal, decimal?, string?)[] { ("EUR", 1000m, 1000m, null), ("USD", 500m, 400m, null) },
+            valuation.CashBalances!.Select(c => (c.Currency, c.Amount, c.ValueEur, c.Reason)));
+    }
+
+    [Fact]
+    public async Task Cash_UsesTheRateUpToFiveDaysBefore()
+    {
+        // The rate is from the 12th, the day asked is the 15th: 125 / 1.25 = 100.
+        this.Rates(new DateTime(2025, 3, 12), (Currencies.USD, 1.25m));
+        Account revolut = this.Add(AccountKind.Cash);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 125m, currency: "USD", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(revolut, new DateTime(2025, 3, 15));
+
+        Assert.Equal((100m, null), (valuation.ValueEur, valuation.EurReason));
+        Assert.Null(valuation.Value);
+    }
+
+    [Fact]
+    public async Task Cash_HeldAtHalf_CountsHalfOfEveryCurrency_AndKeepsTheWholeInEachLine()
+    {
+        // EUR 1000 and USD 250 at 1.25 = 200 are 1200 whole; half of each is 500 + 100 = 600.
+        this.Rates(new DateTime(2025, 3, 15), (Currencies.USD, 1.25m));
+        Account joint = this.Add(AccountKind.Cash, ownership: 50m);
+        this.Entry(joint, new DateTime(2025, 3, 1), 1000m, origin: BalanceOrigin.Csv);
+        this.Entry(joint, new DateTime(2025, 3, 1), 250m, currency: "USD", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(joint, new DateTime(2025, 3, 15));
+
+        Assert.Equal((1000m, 500m, 1200m, 600m), (valuation.Value, valuation.OwnShare, valuation.ValueEur, valuation.OwnShareEur));
+        Assert.Equal(new decimal?[] { 500m, 100m }, valuation.CashBalances!.Select(c => c.OwnShareEur));
+    }
+
+    [Fact]
+    public async Task Cash_ACurrencyWithoutRate_DoesNotAddUpAndSaysSo_ButTheOthersStillCount()
+    {
+        Account revolut = this.Add(AccountKind.Cash);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 1000m, origin: BalanceOrigin.Csv);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 80m, currency: "GBP", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(revolut, new DateTime(2025, 3, 15));
+
+        Assert.Equal((1000m, 1000m, null), (valuation.Value, valuation.ValueEur, valuation.EurReason));
+        AccountCashDto gbp = valuation.CashBalances!.Single(c => c.Currency == "GBP");
+        Assert.Equal((80m, null, null, "NoFxRate"), (gbp.Amount, gbp.ValueEur, gbp.OwnShareEur, gbp.Reason));
+    }
+
+    [Fact]
+    public async Task Cash_WithNoRateForAnyCurrency_HasNoEurValue_AndTheReason()
+    {
+        Account swiss = this.Add(AccountKind.Cash);
+        this.Entry(swiss, new DateTime(2025, 3, 1), 700m, currency: "CHF", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(swiss, new DateTime(2025, 3, 15));
+
+        Assert.Equal(("checkpoint", null, null, "NoFxRate"), (valuation.Source, valuation.Value, valuation.ValueEur, valuation.EurReason));
+    }
+
+    [Fact]
+    public async Task Cash_ABalanceOfZeroNeedsNoRate()
+    {
+        Account revolut = this.Add(AccountKind.Cash);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 10m, origin: BalanceOrigin.Csv);
+        this.Entry(revolut, new DateTime(2025, 3, 1), 0m, currency: "CHF", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto valuation = await this.ValueAsync(revolut, new DateTime(2025, 3, 15));
+
+        Assert.Equal(10m, valuation.ValueEur);
+        AccountCashDto chf = valuation.CashBalances!.Single(c => c.Currency == "CHF");
+        Assert.Equal((0m, null), (chf.ValueEur, chf.Reason));
+    }
+
+    [Fact]
+    public async Task Get_OfABrokerageAccount_IsItsCashOfEveryCurrencyPlusItsPositions()
+    {
+        // Cash: EUR 300 and USD 550 / 1.10 = 500. Position AAA: 10 units at a cost of 100 EUR, with no price. Total 900; half is 450.
+        this.Rates(DateTime.Today, (Currencies.USD, 1.10m));
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv", ownership: 50m);
+        this.Lot("broker.csv", "AAA", 10m, 100m);
+        this.Entry(broker, DateTime.Today.AddDays(-10), 300m, origin: BalanceOrigin.Csv);
+        this.Entry(broker, DateTime.Today.AddDays(-5), 550m, currency: "USD", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto result = await this.ValueAsync(broker, DateTime.Today);
+
+        Assert.Equal((AccountValuationService.PositionsSource, "EUR", 900m, 900m, 450m, 450m), (result.Source, result.Currency, result.Value, result.ValueEur, result.OwnShare, result.OwnShareEur));
+        Assert.Equal(DateTime.Today.AddDays(-5), result.AsOf);
+        Assert.Equal(new (string, decimal?)[] { ("EUR", 300m), ("USD", 500m) }, result.CashBalances!.Select(c => (c.Currency, c.ValueEur)));
+        Assert.Equal(100m, Assert.Single(result.Positions!).ValueEur);
+    }
+
+    [Fact]
+    public async Task Get_OfABrokerageAccount_CountsTheCashThatHasARate_AndSaysWhichCurrencyHasNone()
+    {
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Entry(broker, DateTime.Today.AddDays(-3), 300m, origin: BalanceOrigin.Csv);
+        this.Entry(broker, DateTime.Today.AddDays(-3), 40m, currency: "USD", origin: BalanceOrigin.Csv);
+
+        AccountValuationDto result = await this.ValueAsync(broker, DateTime.Today);
+
+        Assert.Equal((300m, null), (result.ValueEur, result.EurReason));
+        Assert.Equal("NoFxRate", result.CashBalances!.Single(c => c.Currency == "USD").Reason);
+    }
+
+    [Fact]
+    public async Task Get_OfABrokerageAccountWithoutCash_IsJustItsPositions()
+    {
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Lot("broker.csv", "AAA", 10m, 100m);
+
+        AccountValuationDto result = await this.ValueAsync(broker, DateTime.Today);
+
+        Assert.Equal(100m, result.ValueEur);
+        Assert.Empty(result.CashBalances!);
+        Assert.Null(result.AsOf);
+    }
+
+    [Fact]
+    public async Task Get_OfABrokerageAccountOnAnotherDayThanToday_HasNoValue_EvenWithCash()
+    {
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Entry(broker, DateTime.Today.AddDays(-30), 300m, origin: BalanceOrigin.Csv);
+
+        AccountValuationDto yesterday = await this.ValueAsync(broker, DateTime.Today.AddDays(-1));
+
+        Assert.Equal((AccountValuationService.NoSource, (decimal?)null), (yesterday.Source, yesterday.Value));
     }
 
     private sealed class LotsRepository : IPortfolioRepository

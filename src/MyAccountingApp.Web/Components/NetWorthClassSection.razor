@@ -34,6 +34,12 @@
                             {
                                 <span class="mud-text-secondary"> (@line.OwnershipPercent.ToString("0.##")%)</span>
                             }
+                            @if (NetWorthDisplay.PartialCashWarning(line) is string partialCash)
+                            {
+                                <MudTooltip Text="@partialCash" Placement="Placement.Top">
+                                    <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Warning" Size="Size.Small" Class="ml-1" aria-label="@partialCash" />
+                                </MudTooltip>
+                            }
                         </td>
                         <td class="text-right">@NetWorthDisplay.Value(line)</td>
                         <td class="text-right @(line.OwnShareEur is null ? "mud-text-secondary" : null)">@NetWorthDisplay.OwnShare(line, Section.Sign)</td>
@@ -58,7 +64,7 @@
                             {
                                 <MudIconButton Icon="@(isOpen ? Icons.Material.Filled.ExpandLess : Icons.Material.Filled.ExpandMore)"
                                                Size="Size.Small"
-                                               aria-label="@(isOpen ? "Hide the positions" : "Show the positions")" />
+                                               aria-label="@(isOpen ? "Hide the detail" : "Show the detail")" />
                             }
                         </td>
                     </tr>
@@ -66,7 +72,14 @@
                     {
                         <tr>
                             <td colspan="5">
-                                <NetWorthPositions Line="@line" />
+                                @if (line.CashBalances is { Count: > 0 })
+                                {
+                                    <NetWorthCash Line="@line" />
+                                }
+                                @if (line.Positions is not null)
+                                {
+                                    <NetWorthPositions Line="@line" />
+                                }
                             </td>
                         </tr>
                     }

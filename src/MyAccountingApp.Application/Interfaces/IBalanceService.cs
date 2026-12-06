@@ -3,7 +3,7 @@ using MyAccountingApp.Contracts;
 namespace MyAccountingApp.Application.Interfaces;
 
 /// <summary>
-/// The real balance of cash accounts (checkpoints, typed in or read from a bank file), the balance the
+/// The real balance of cash and brokerage accounts (checkpoints, typed in or read from a bank file), the balance the
 /// transactions add up to, and the warnings when they differ. A checkpoint is a fact; the calculated
 /// balance is derived and never stored.
 /// </summary>
@@ -16,10 +16,10 @@ public interface IBalanceService
     AccountBalanceDto? GetAccountBalance(Guid accountId, DateTime asOf);
 
     /// <summary>Creates a manual checkpoint.</summary>
-    /// <param name="accountId">The account; it must be a cash account.</param>
+    /// <param name="accountId">The account; it must be a cash or brokerage account (or a property, liability or crypto account, for a value).</param>
     /// <param name="request">The day, the balance, the currency and the note.</param>
     /// <returns>The new checkpoint, or null when the account does not exist.</returns>
-    /// <exception cref="ArgumentException">A field is not valid, the account is not a cash account, or the day and currency already have a manual checkpoint.</exception>
+    /// <exception cref="ArgumentException">A field is not valid, the account cannot keep balances, or the day and currency already have a manual checkpoint.</exception>
     BalanceCheckpointDto? CreateCheckpoint(Guid accountId, SaveBalanceCheckpointRequest request);
 
     /// <summary>Replaces the fields of a manual checkpoint.</summary>

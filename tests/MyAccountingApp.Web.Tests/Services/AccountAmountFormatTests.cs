@@ -45,4 +45,28 @@ public sealed class AccountAmountFormatTests
             CultureInfo.CurrentCulture = previous;
         }
     }
+
+    [Fact]
+    public void CashEur_AndCashTotalEur_ShowTheAmountOrWhyThereIsNone_AndCountTheCurrenciesWithoutRate()
+    {
+        CultureInfo previous = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        try
+        {
+            AccountCashDto eur = new("EUR", 1000m, new DateTime(2026, 1, 1), 1000m, 1000m, null);
+            AccountCashDto usd = new("USD", 250m, new DateTime(2026, 1, 1), 200m, 200m, null);
+            AccountCashDto gbp = new("GBP", 80m, new DateTime(2026, 1, 1), null, null, "NoFxRate");
+            AccountCashDto odd = new("CHF", 1m, new DateTime(2026, 1, 1), null, null, null);
+
+            Assert.Equal("1,000.00 EUR", AccountAmountFormat.CashEur(eur));
+            Assert.Equal("No exchange rate", AccountAmountFormat.CashEur(gbp));
+            Assert.Equal("—", AccountAmountFormat.CashEur(odd));
+            Assert.Equal("1,200.00 EUR", AccountAmountFormat.CashTotalEur(new[] { eur, usd }));
+            Assert.Equal("1,200.00 EUR (1 without exchange rate, not counted)", AccountAmountFormat.CashTotalEur(new[] { eur, usd, gbp }));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
 }

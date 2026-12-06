@@ -50,7 +50,7 @@ else
                 }
             </MudTd>
             <MudTd DataLabel="Actions">
-                @if (context.Kind == "Cash")
+                @if (context.Kind == "Cash" || context.Kind == "Brokerage")
                 {
                     <MudIconButton Icon="@Icons.Material.Filled.AccountBalance" Size="Size.Small" aria-label="Balances"
                                    Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"
