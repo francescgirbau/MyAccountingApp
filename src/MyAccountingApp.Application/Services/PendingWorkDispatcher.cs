@@ -10,10 +10,13 @@ namespace MyAccountingApp.Application.Services;
 /// <summary>
 /// Orchestrates processing of the generic pending work queue: claims due items per
 /// operation, hands them to the registered processor and applies retry bookkeeping
-/// (exponential backoff, max attempts) on failure.
+/// (exponential backoff, max attempts) on failure. Passes are serialized, so an item found as
+/// processing when a pass starts is an orphan of an interrupted pass (storage locked or application
+/// stopped): it goes back to pending and is claimed again.
 /// </summary>
 public sealed class PendingWorkDispatcher : IPendingWorkDispatcher
 {
+    private readonly SemaphoreSlim _passGate = new(1, 1);
     private readonly IPendingWorkQueue _queue;
     private readonly IReadOnlyDictionary<string, IPendingWorkProcessor> _processors;
     private readonly PendingWorkOptions _options;
@@ -50,6 +53,45 @@ public sealed class PendingWorkDispatcher : IPendingWorkDispatcher
         {
             return new PendingWorkRunResult(0, 0, 0, 0);
         }
+
+        await this._passGate.WaitAsync(cancellationToken);
+
+        try
+        {
+            return await this.RunPassAsync(operation, processor, cancellationToken);
+        }
+        finally
+        {
+            this._passGate.Release();
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<PendingWorkRunResult> RunAllAsync(CancellationToken cancellationToken = default)
+    {
+        int processed = 0;
+        int failed = 0;
+        int requestsSpent = 0;
+        int daysSynced = 0;
+
+        foreach (string operation in this._processors.Keys)
+        {
+            PendingWorkRunResult result = await this.RunOperationAsync(operation, cancellationToken);
+            processed += result.ProcessedItems;
+            failed += result.FailedItems;
+            requestsSpent += result.RequestsSpent;
+            daysSynced += result.DaysSynced;
+        }
+
+        return new PendingWorkRunResult(processed, failed, requestsSpent, daysSynced);
+    }
+
+    private async Task<PendingWorkRunResult> RunPassAsync(
+        string operation,
+        IPendingWorkProcessor processor,
+        CancellationToken cancellationToken)
+    {
+        await this._queue.ReleaseOrphansAsync(operation, cancellationToken);
 
         DateTime nowUtc = this._timeProvider.GetUtcNow().UtcDateTime;
 
@@ -117,26 +159,6 @@ public sealed class PendingWorkDispatcher : IPendingWorkDispatcher
             requestsSpent);
 
         return new PendingWorkRunResult(processedCount, failedCount, requestsSpent, daysSynced);
-    }
-
-    /// <inheritdoc/>
-    public async Task<PendingWorkRunResult> RunAllAsync(CancellationToken cancellationToken = default)
-    {
-        int processed = 0;
-        int failed = 0;
-        int requestsSpent = 0;
-        int daysSynced = 0;
-
-        foreach (string operation in this._processors.Keys)
-        {
-            PendingWorkRunResult result = await this.RunOperationAsync(operation, cancellationToken);
-            processed += result.ProcessedItems;
-            failed += result.FailedItems;
-            requestsSpent += result.RequestsSpent;
-            daysSynced += result.DaysSynced;
-        }
-
-        return new PendingWorkRunResult(processed, failed, requestsSpent, daysSynced);
     }
 
     private bool IsDue(PendingWorkRequest request, DateTime nowUtc)

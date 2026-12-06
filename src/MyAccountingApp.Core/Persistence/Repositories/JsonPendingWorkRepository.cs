@@ -14,11 +14,13 @@ namespace MyAccountingApp.Core.Persistence;
 /// Repository for storing and retrieving queued work requests using a JSON file.
 /// Detects the legacy conversion-only format (dates keyed per request) and migrates
 /// it to the generic pending work format on load.
+/// It is the single point of exclusion of the file: every operation, reads included, is synchronized.
 /// </summary>
 public class JsonPendingWorkRepository : IPendingWorkRepository
 {
     private readonly string _filePath;
     private readonly IVaultService? _vaultService;
+    private readonly object _sync = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="JsonPendingWorkRepository"/> class.
@@ -37,18 +39,10 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// <returns>All queued work requests.</returns>
     public IEnumerable<PendingWorkRequest> GetAll()
     {
-        StoredQueue? stored = DataFile.Load(this._filePath, this._vaultService, Parse);
-        if (stored is null)
+        lock (this._sync)
         {
-            return new List<PendingWorkRequest>();
+            return this.ReadAll();
         }
-
-        if (stored.IsMigrated)
-        {
-            this.WriteAll(stored.Requests);
-        }
-
-        return stored.Requests;
     }
 
     /// <summary>
@@ -57,10 +51,12 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// <param name="request">The request to add or update.</param>
     public void AddOrUpdate(PendingWorkRequest request)
     {
-        List<PendingWorkRequest> requests = this.GetAll().ToList();
-        requests.RemoveAll(r => r.Id == request.Id);
-        requests.Add(request);
-        this.WriteAll(requests);
+        this.Modify(requests =>
+        {
+            requests.RemoveAll(r => r.Id == request.Id);
+            requests.Add(request);
+            return true;
+        });
     }
 
     /// <summary>
@@ -69,9 +65,25 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
     /// <param name="requests">The requests to store.</param>
     public void Initialize(IEnumerable<PendingWorkRequest> requests)
     {
-        // Replacing everything still requires reading first: an unreadable file is never overwritten.
-        _ = this.GetAll();
-        this.WriteAll(requests);
+        lock (this._sync)
+        {
+            // Replacing everything still requires reading first: an unreadable file is never overwritten.
+            _ = this.ReadAll();
+            this.WriteAll(requests);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void Modify(Func<List<PendingWorkRequest>, bool> change)
+    {
+        lock (this._sync)
+        {
+            List<PendingWorkRequest> requests = this.ReadAll();
+            if (change(requests))
+            {
+                this.WriteAll(requests);
+            }
+        }
     }
 
     private static readonly JsonSerializerOptions Options = new()
@@ -113,6 +125,22 @@ public class JsonPendingWorkRepository : IPendingWorkRepository
 
         JsonElement first = document.RootElement[0];
         return first.TryGetProperty("Date", out _) && !first.TryGetProperty("Operation", out _);
+    }
+
+    private List<PendingWorkRequest> ReadAll()
+    {
+        StoredQueue? stored = DataFile.Load(this._filePath, this._vaultService, Parse);
+        if (stored is null)
+        {
+            return new List<PendingWorkRequest>();
+        }
+
+        if (stored.IsMigrated)
+        {
+            this.WriteAll(stored.Requests);
+        }
+
+        return stored.Requests;
     }
 
     private void WriteAll(IEnumerable<PendingWorkRequest> requests)

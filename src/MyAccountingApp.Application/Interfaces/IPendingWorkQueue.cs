@@ -10,6 +10,8 @@ public interface IPendingWorkQueue
 {
     /// <summary>
     /// Enqueues a work item for the given operation if no equivalent item is already queued.
+    /// An equivalent item that gave up after exhausting its attempts is reactivated instead:
+    /// it becomes pending again with its attempts reset. The check and the write are one atomic operation.
     /// </summary>
     /// <param name="operation">The operation that processes the item.</param>
     /// <param name="payloadJson">The operation-specific payload serialized as JSON.</param>
@@ -27,7 +29,18 @@ public interface IPendingWorkQueue
     Task<IReadOnlyList<PendingWorkRequest>> GetPendingAsync(string operation, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Marks the item as currently being processed, preventing concurrent claims.
+    /// Returns to pending every item of the operation still marked as processing. It is meant for the
+    /// start of a dispatch pass: passes are serialized, so an item found as processing was claimed by an
+    /// earlier pass that never reported a result (storage locked or application stopped), and is an orphan.
+    /// </summary>
+    /// <param name="operation">The operation to filter by.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>A task that represents the asynchronous operation.</returns>
+    Task ReleaseOrphansAsync(string operation, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks the item as currently being processed. It does not lock the item: the
+    /// dispatcher serializes its passes to prevent concurrent claims.
     /// </summary>
     /// <param name="id">The identifier of the item.</param>
     /// <param name="cancellationToken">A token to cancel the operation.</param>
