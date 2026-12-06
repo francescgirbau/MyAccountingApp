@@ -52,7 +52,7 @@ public class AssetTransactionCsvImportService : IBrokerImportService
                 bool isBuy = import < 0;
                 AssetTransactionType type = isBuy ? AssetTransactionType.Buy : AssetTransactionType.Sell;
                 TransactionCategory category = isBuy ? TransactionCategory.INVESTMENT : TransactionCategory.DIVESTMENT;
-                category = BankCsvImportService.DetectTransfer(description, category);
+                category = BankCsvImportService.DetectTransfer(description, import, category);
 
                 Money money = new Money(Math.Abs(import), currency);
                 Transaction transaction = new Transaction(date, description, money, category);

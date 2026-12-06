@@ -364,17 +364,12 @@ public class DegiroImportService : IBrokerImportService
 
         if (upper.Contains("FLATEX") || upper.Contains("DEPOSIT"))
         {
-            if (upper.Contains("WITHDRAWAL"))
-            {
-                return TransactionCategory.TRANSFER;
-            }
-
-            if (upper.Contains("PROCESSED"))
+            if (upper.Contains("PROCESSED") && !upper.Contains("WITHDRAWAL"))
             {
                 return null;
             }
 
-            return TransactionCategory.DEPOSIT;
+            return BankCsvImportService.TransferCategory(amount);
         }
 
         return amount >= 0 ? TransactionCategory.INCOME : TransactionCategory.EXPENSE;

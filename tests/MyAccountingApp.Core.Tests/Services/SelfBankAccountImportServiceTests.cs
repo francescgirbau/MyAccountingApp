@@ -209,6 +209,34 @@ public class SelfBankAccountImportServiceTests
         }
     }
 
+    [Theory]
+    [InlineData("Cargo TRF A COBAS Internacional FI", -120.00, TransactionCategory.TRANSFER)]
+    [InlineData("Cargo TRF A COBAS Internacional FI", 120.00, TransactionCategory.DEPOSIT)]
+    [InlineData("TFI RECIBIDA DE FRANCESC", 300.00, TransactionCategory.DEPOSIT)]
+    [InlineData("TFI RECIBIDA DE FRANCESC", -300.00, TransactionCategory.TRANSFER)]
+    [InlineData("APERTURA DEPOSITO A PLAZO", -10000.00, TransactionCategory.TRANSFER)]
+    [InlineData("VENCIMIENTO DEPOSITO A PLAZO", 10000.00, TransactionCategory.DEPOSIT)]
+    public async Task ParseAllAsync_MoveBetweenOwnAccounts_TheSignOfTheAmountDecidesTheDirection(string movimiento, double amount, TransactionCategory expected)
+    {
+        string csv = $"{Header}\n2025-10-01;2025-10-01;{movimiento};Sin Categoría;{amount.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)};";
+        string file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, csv, Encoding.Latin1);
+            SelfBankAccountImportService service = new();
+
+            var (txs, _, _) = await service.ParseAllAsync(file);
+
+            Transaction transaction = Assert.Single(txs);
+            Assert.Equal(expected, transaction.Category);
+            Assert.Equal((decimal)Math.Abs(amount), transaction.Money.Amount);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
     [Fact]
     public async Task ParseAllAsync_TransferDescription_BecomesTransfer()
     {

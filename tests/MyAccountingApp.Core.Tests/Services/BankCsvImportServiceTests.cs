@@ -110,6 +110,7 @@ public class BankCsvImportServiceTests
     {
         string csv = "Data,Descripcio,Import,Moneda,Source\n" +
                      "2020-06-01,Transferencia a FRANCESC,-500,EUR,ABN_AMRO\n" +
+                     "2020-06-02,Transferencia de FRANCESC,250.5,EUR,ABN_AMRO\n" +
                      "2020-06-01,Nomina,3000,EUR,ABN_AMRO";
 
         string file = Path.GetTempFileName();
@@ -122,7 +123,9 @@ public class BankCsvImportServiceTests
 
             var list = transactions.ToList();
             Assert.Equal(Domain.Enums.TransactionCategory.TRANSFER, list[0].Category);
-            Assert.Equal(Domain.Enums.TransactionCategory.INCOME, list[1].Category);
+            Assert.Equal(Domain.Enums.TransactionCategory.DEPOSIT, list[1].Category);
+            Assert.Equal(250.5m, list[1].Money.Amount);
+            Assert.Equal(Domain.Enums.TransactionCategory.INCOME, list[2].Category);
         }
         finally
         {

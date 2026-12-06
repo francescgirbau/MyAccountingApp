@@ -82,6 +82,28 @@ public class MyInvestorAccountImportServiceTests
     }
 
     [Fact]
+    public async Task ParseAllAsync_IncomingTransferDescription_BecomesDeposit()
+    {
+        string csv = $"{Header}\n16/12/2023;16/12/2023;Transferencia de FRANCESC GIRBAU;750,25;EUR";
+        string file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, csv);
+            MyInvestorAccountImportService service = new();
+
+            var (txs, _, _) = await service.ParseAllAsync(file);
+
+            Transaction transaction = Assert.Single(txs);
+            Assert.Equal(TransactionCategory.DEPOSIT, transaction.Category);
+            Assert.Equal(750.25m, transaction.Money.Amount);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
     public async Task ParseAllAsync_ZeroAmount_Skipped()
     {
         string csv = $"{Header}\n15/12/2023;15/12/2023;Movimiento nulo;0;EUR";
