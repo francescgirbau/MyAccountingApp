@@ -37,6 +37,7 @@ public class NetWorthEndpointsTests
         await AddValueAsync(client, mortgage, "2025-01-01", 300000m);
         Guid abn = await CreateAccountAsync(client, "ABN", "Cash");
         await AddValueAsync(client, abn, "2025-03-01", 1000m);
+        await CreateAccountAsync(client, "Broker", "Brokerage");
 
         HttpResponseMessage response = await client.GetAsync("/api/net-worth?asOf=2025-07-01");
         JsonElement result = await ReadAsync(response);
@@ -55,6 +56,7 @@ public class NetWorthEndpointsTests
         Assert.Equal(200000m / 201000m, property.GetProperty("percentOfAssets").GetDecimal());
         Assert.Equal(JsonValueKind.Null, result.GetProperty("investments").ValueKind);
         JsonElement investments = result.GetProperty("classes").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "Investments").GetProperty("lines")[0];
+        Assert.Equal("Broker", investments.GetProperty("name").GetString());
         Assert.Equal("OnlyAvailableToday", investments.GetProperty("reason").GetString());
         Assert.Equal(45, result.GetProperty("staleAfterDays").GetInt32());
     }
@@ -76,5 +78,26 @@ public class NetWorthEndpointsTests
         JsonElement investments = result.GetProperty("investments");
         Assert.Equal(0, investments.GetProperty("positionsAtCost").GetInt32());
         Assert.Equal(0, investments.GetProperty("positionsWithoutValue").GetInt32());
+    }
+
+    [Fact]
+    public async Task NetWorth_ListsABrokerageAccountWithoutPositionsAtZero_AndItsValueIsFromThePositions()
+    {
+        using ApiWebApplicationFactory factory = new();
+        HttpClient client = factory.CreateClient();
+        Guid broker = await CreateAccountAsync(client, "Broker", "Brokerage");
+
+        JsonElement result = await ReadAsync(await client.GetAsync("/api/net-worth"));
+        JsonElement line = result.GetProperty("classes").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "Investments").GetProperty("lines").EnumerateArray().Single();
+        JsonElement value = await ReadAsync(await client.GetAsync($"/api/accounts/{broker}/value"));
+
+        Assert.Equal("Broker", line.GetProperty("name").GetString());
+        Assert.Equal(0m, line.GetProperty("ownShareEur").GetDecimal());
+        Assert.Empty(line.GetProperty("positions").EnumerateArray());
+        Assert.Equal(0, line.GetProperty("openOptionCount").GetInt32());
+        Assert.Equal("positions", value.GetProperty("source").GetString());
+        Assert.Equal("EUR", value.GetProperty("currency").GetString());
+        Assert.Equal(0m, value.GetProperty("valueEur").GetDecimal());
+        Assert.Empty(value.GetProperty("positions").EnumerateArray());
     }
 }

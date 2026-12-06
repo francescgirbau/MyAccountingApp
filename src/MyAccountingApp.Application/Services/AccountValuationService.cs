@@ -17,23 +17,38 @@ public sealed class AccountValuationService : IAccountValuationService
     /// <summary>The value is the outstanding capital of the loan the account follows.</summary>
     public const string LoanSource = "loan";
 
-    /// <summary>There is no value: the kind has no valuation yet, or no data up to the day.</summary>
+    /// <summary>The value is that of the open positions of the account: the market price, or the cost without a price.</summary>
+    public const string PositionsSource = "positions";
+
+    /// <summary>There is no value: no data up to the day, or the day is not today for positions.</summary>
     public const string NoSource = "none";
 
     /// <summary>There is a value but no rate to convert it to EUR: <c>ValueEur</c> stays null instead of a made-up 0.</summary>
     public const string NoFxRateReason = "NoFxRate";
 
+    private const string EurCurrency = "EUR";
+
     private readonly IAccountRepository _accounts;
     private readonly IBalanceRepository _balances;
     private readonly ILoanQuery _loans;
     private readonly IToEurConverter _toEur;
+    private readonly IPortfolioOverviewQuery _overview;
+    private readonly IOptionTransactionRepository _options;
 
-    public AccountValuationService(IAccountRepository accounts, IBalanceRepository balances, ILoanQuery loans, IToEurConverter toEur)
+    public AccountValuationService(
+        IAccountRepository accounts,
+        IBalanceRepository balances,
+        ILoanQuery loans,
+        IToEurConverter toEur,
+        IPortfolioOverviewQuery overview,
+        IOptionTransactionRepository options)
     {
         this._accounts = accounts;
         this._balances = balances;
         this._loans = loans;
         this._toEur = toEur;
+        this._overview = overview;
+        this._options = options;
     }
 
     public async Task<AccountValuationDto?> GetAsync(Guid accountId, DateTime asOf, CancellationToken cancellationToken = default)
@@ -71,6 +86,23 @@ public sealed class AccountValuationService : IAccountValuationService
         return new AccountValuesDto(accountId, valuation, null, null, entries);
     }
 
+    public async Task<UnassignedInvestmentsDto?> GetUnassignedInvestmentsAsync(
+        DateTime asOf,
+        IReadOnlyCollection<Guid> countedAccountIds,
+        CancellationToken cancellationToken = default)
+    {
+        DateTime day = asOf.Date;
+        if (day != DateTime.Today)
+        {
+            return null;
+        }
+
+        AccountAssignment assignment = this.Assignment();
+        bool IsLeft(string? source) => assignment.Find(source) is not Account owner || !countedAccountIds.Contains(owner.Id);
+        (List<AccountPositionDto> positions, DateTime? pricesDay) = await this.PositionsAsync(lot => IsLeft(lot.Source), day, cancellationToken);
+        return new UnassignedInvestmentsDto(day, positions.Sum(p => p.ValueEur ?? 0m), pricesDay, positions, this.OpenOptionCount(IsLeft));
+    }
+
     private static (decimal Value, DateTime AsOf, string Source)? FromCheckpoint(List<BalanceCheckpoint> checkpoints, string currency, DateTime day)
     {
         BalanceCheckpoint? last = BalanceCalculator.Real(checkpoints, currency, day);
@@ -79,6 +111,11 @@ public sealed class AccountValuationService : IAccountValuationService
 
     private async Task<AccountValuationDto> ValuateAsync(Account account, DateTime day, List<BalanceCheckpoint> checkpoints, CancellationToken cancellationToken)
     {
+        if (account.Kind == AccountKind.Funds || account.Kind == AccountKind.Brokerage)
+        {
+            return await this.ValuateInvestmentsAsync(account, day, cancellationToken);
+        }
+
         int sign = account.Kind == AccountKind.Liability ? -1 : 1;
 
         // A crypto account holds a quantity of coins typed in, read like the value of a property: the last one up to the day.
@@ -110,6 +147,86 @@ public sealed class AccountValuationService : IAccountValuationService
             valueEur,
             ownShareEur,
             reason);
+    }
+
+    /// <summary>
+    /// A Funds or Brokerage account is worth its open positions: the lots of its sources, FIFO, at the market price in EUR, or at
+    /// cost when the instrument has no price. The portfolio knows no past, so only today has a value. The options have no market
+    /// price: they are not counted, and only their number is said.
+    /// </summary>
+    private async Task<AccountValuationDto> ValuateInvestmentsAsync(Account account, DateTime day, CancellationToken cancellationToken)
+    {
+        if (day != DateTime.Today)
+        {
+            return new AccountValuationDto(account.Id, day, EurCurrency, null, null, null, 1, NoSource);
+        }
+
+        AccountAssignment assignment = this.Assignment();
+        bool IsOwn(string? source) => assignment.Find(source)?.Id == account.Id;
+        (List<AccountPositionDto> positions, DateTime? pricesDay) = await this.PositionsAsync(lot => IsOwn(lot.Source), day, cancellationToken);
+        decimal value = positions.Sum(p => p.ValueEur ?? 0m);
+        decimal ownShare = value * account.OwnershipPercent / 100m;
+        return new AccountValuationDto(
+            account.Id,
+            day,
+            EurCurrency,
+            value,
+            pricesDay,
+            ownShare,
+            1,
+            PositionsSource,
+            value,
+            ownShare,
+            null,
+            positions,
+            this.OpenOptionCount(IsOwn));
+    }
+
+    /// <summary>
+    /// The positions of the lots a filter accepts, from the same overview the portfolio page shows. A position the overview could
+    /// not value in EUR (no price, or no rate to convert it) is valued at its cost; without a rate for the cost either, it has no value.
+    /// </summary>
+    private async Task<(List<AccountPositionDto> Positions, DateTime? PricesDay)> PositionsAsync(
+        Func<AssetTransaction, bool> lotFilter,
+        DateTime day,
+        CancellationToken cancellationToken)
+    {
+        DateOnly rateDay = DateOnly.FromDateTime(day);
+        PortfolioOverviewDto overview = await this._overview.GetOverviewAsync(rateDay, lotFilter, cancellationToken);
+        List<AccountPositionDto> positions = new();
+        foreach (PortfolioPositionRowDto row in overview.Positions.OrderBy(p => p.Symbol, StringComparer.OrdinalIgnoreCase))
+        {
+            if (row.MarketValueEur is decimal marketValueEur)
+            {
+                positions.Add(new AccountPositionDto(row.Symbol, row.Quantity, row.Currency, marketValueEur, false));
+                continue;
+            }
+
+            try
+            {
+                EurConversionDto cost = await this._toEur.ToEurAsync(new Money(row.Cost, row.Currency), rateDay, cancellationToken);
+                positions.Add(new AccountPositionDto(row.Symbol, row.Quantity, row.Currency, cost.AmountEur, true));
+            }
+            catch (ConversionNotAvailableException)
+            {
+                positions.Add(new AccountPositionDto(row.Symbol, row.Quantity, row.Currency, null, true));
+            }
+        }
+
+        return (positions, overview.PricesAsOfUtc?.UtcDateTime.Date);
+    }
+
+    /// <summary>How many option contracts of the sources a filter accepts are still open: bought and sold quantities do not cancel out.</summary>
+    private int OpenOptionCount(Func<string?, bool> ownsSource) =>
+        this._options.GetAll()
+            .Where(leg => ownsSource(leg.Transaction.Source))
+            .GroupBy(OptionPositionService.ContractKey)
+            .Count(contract => contract.Sum(leg => leg.Type == AssetTransactionType.Buy ? leg.Quantity : -leg.Quantity) != 0m);
+
+    private AccountAssignment Assignment()
+    {
+        AccountBook book = this._accounts.Get();
+        return new AccountAssignment(book.Rules, book.Accounts);
     }
 
     /// <summary>

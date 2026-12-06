@@ -1,11 +1,8 @@
-using MyAccountingApp.Application.DTOs;
 using MyAccountingApp.Application.Interfaces;
 using MyAccountingApp.Contracts;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
-using MyAccountingApp.Domain.Exceptions;
 using MyAccountingApp.Domain.Interfaces;
-using MyAccountingApp.Domain.ValueObjects;
 
 namespace MyAccountingApp.Application.Services;
 
@@ -20,11 +17,14 @@ public sealed class NetWorthQuery : INetWorthQuery
     /// <summary>The account has a value but no rate to convert it to EUR.</summary>
     public const string NoFxRateReason = AccountValuationService.NoFxRateReason;
 
-    /// <summary>The line cannot be read on that day: the investments are only known today.</summary>
+    /// <summary>The line cannot be read on that day: the positions of the investments are only known today.</summary>
     public const string OnlyAvailableTodayReason = "OnlyAvailableToday";
 
     /// <summary>The key of the class of the investments.</summary>
     public const string InvestmentsKey = "Investments";
+
+    /// <summary>The name of the line of the positions that belong to no counted account.</summary>
+    public const string UnassignedName = "Investments without an account";
 
     private static readonly (string Key, int Sign)[] ClassOrder =
     {
@@ -37,19 +37,11 @@ public sealed class NetWorthQuery : INetWorthQuery
 
     private readonly IAccountRepository _accounts;
     private readonly IAccountValuationService _valuations;
-    private readonly IPortfolioOverviewQuery _overview;
-    private readonly IToEurConverter _toEur;
 
-    public NetWorthQuery(
-        IAccountRepository accounts,
-        IAccountValuationService valuations,
-        IPortfolioOverviewQuery overview,
-        IToEurConverter toEur)
+    public NetWorthQuery(IAccountRepository accounts, IAccountValuationService valuations)
     {
         this._accounts = accounts;
         this._valuations = valuations;
-        this._overview = overview;
-        this._toEur = toEur;
     }
 
     public async Task<NetWorthDto> GetAsync(DateTime asOf, CancellationToken cancellationToken = default)
@@ -58,27 +50,31 @@ public sealed class NetWorthQuery : INetWorthQuery
         Dictionary<string, List<NetWorthLineDto>> linesByClass = ClassOrder.ToDictionary(c => c.Key, _ => new List<NetWorthLineDto>());
 
         // A closed account is out, and so is one not opened yet: the value is read at the end of the day.
-        IEnumerable<Account> open = this._accounts.Get().Accounts
+        List<Account> open = this._accounts.Get().Accounts
             .Where(a => (a.ClosedOn is null || a.ClosedOn.Value.Date > day) && (a.OpenedOn is null || a.OpenedOn.Value.Date <= day))
-            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase);
+            .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
 
         foreach (Account account in open)
         {
-            // Funds and brokerage accounts have no value of their own yet: they are the line of the investments.
-            if (account.Kind == AccountKind.Funds || account.Kind == AccountKind.Brokerage)
-            {
-                continue;
-            }
-
             AccountValuationDto? valuation = await this._valuations.GetAsync(account.Id, day, cancellationToken);
             if (valuation is not null)
             {
-                linesByClass[account.Kind.ToString()].Add(AccountLine(account, valuation, day));
+                // The Funds and Brokerage accounts are the lines of the investments.
+                string classKey = IsInvestment(account) ? InvestmentsKey : account.Kind.ToString();
+                linesByClass[classKey].Add(AccountLine(account, valuation, day));
             }
         }
 
-        (NetWorthLineDto line, NetWorthInvestmentsDto? investments) = await this.InvestmentsAsync(day, cancellationToken);
-        linesByClass[InvestmentsKey].Add(line);
+        // The positions that no counted account owns still count: nothing is left out of the investments.
+        List<Guid> investmentIds = open.Where(IsInvestment).Select(a => a.Id).ToList();
+        UnassignedInvestmentsDto? left = await this._valuations.GetUnassignedInvestmentsAsync(day, investmentIds, cancellationToken);
+        if (left is not null && (left.Positions.Count > 0 || left.OpenOptionCount > 0))
+        {
+            linesByClass[InvestmentsKey].Add(UnassignedLine(left, day));
+        }
+
+        NetWorthInvestmentsDto? investments = day == DateTime.Today ? InvestmentsSummary(linesByClass[InvestmentsKey]) : null;
 
         decimal assets = 0m;
         decimal liabilities = 0m;
@@ -109,69 +105,65 @@ public sealed class NetWorthQuery : INetWorthQuery
             liabilities,
             classes,
             investments,
-            accountLines.Count(l => l.OwnShareEur is null),
+            accountLines.Count(l => l.OwnShareEur is null && l.Reason != OnlyAvailableTodayReason),
             accountLines.Count(l => l.IsStale),
             StaleAfterDays);
     }
 
+    private static bool IsInvestment(Account account) => account.Kind == AccountKind.Funds || account.Kind == AccountKind.Brokerage;
+
     private static NetWorthLineDto AccountLine(Account account, AccountValuationDto valuation, DateTime day)
     {
         int? ageDays = valuation.AsOf is DateTime dataDay ? (int)(day - dataDay.Date).TotalDays : null;
+
+        // The positions have a value only today: on another day the investment accounts say so, they are not "without value".
         string? reason = valuation.OwnShareEur is not null
             ? null
-            : valuation.Value is null ? NoValueReason : valuation.EurReason ?? NoFxRateReason;
+            : valuation.Value is not null ? valuation.EurReason ?? NoFxRateReason : IsInvestment(account) ? OnlyAvailableTodayReason : NoValueReason;
         return new NetWorthLineDto(
             account.Id,
             account.Name,
             account.Kind.ToString(),
-            account.Currency,
+            valuation.Currency,
             account.OwnershipPercent,
             valuation.Value,
             valuation.OwnShareEur,
             valuation.AsOf,
             ageDays,
             ageDays > StaleAfterDays,
-            reason);
+            reason,
+            valuation.Positions,
+            valuation.OpenOptionCount);
     }
 
-    private static NetWorthLineDto InvestmentsLine(decimal? valueEur, DateTime? pricesDay, string? reason) =>
-        new(null, "Investments", InvestmentsKey, "EUR", 100m, valueEur, valueEur, pricesDay, null, false, reason);
-
-    /// <summary>
-    /// The investments are valued as of today: the market value of the priced positions, plus the cost of those with no price.
-    /// The overview knows no past, so on any other day the line has no value and says why.
-    /// </summary>
-    private async Task<(NetWorthLineDto Line, NetWorthInvestmentsDto? Investments)> InvestmentsAsync(DateTime day, CancellationToken cancellationToken)
+    private static NetWorthLineDto UnassignedLine(UnassignedInvestmentsDto left, DateTime day)
     {
-        if (day != DateTime.Today)
-        {
-            return (InvestmentsLine(null, null, OnlyAvailableTodayReason), null);
-        }
+        int? ageDays = left.AsOf is DateTime dataDay ? (int)(day - dataDay.Date).TotalDays : null;
+        return new NetWorthLineDto(
+            null,
+            UnassignedName,
+            InvestmentsKey,
+            "EUR",
+            100m,
+            left.ValueEur,
+            left.ValueEur,
+            left.AsOf,
+            ageDays,
+            ageDays > StaleAfterDays,
+            null,
+            left.Positions,
+            left.OpenOptionCount);
+    }
 
-        PortfolioOverviewDto overview = await this._overview.GetOverviewAsync(DateOnly.FromDateTime(day), cancellationToken);
-        DateOnly rateDay = DateOnly.FromDateTime(day);
-        decimal atCost = 0m;
-        int positionsAtCost = 0;
-        int withoutValue = 0;
-
-        // A position the overview could not value (no price, or no rate) is valued at its cost.
-        foreach (PortfolioPositionRowDto position in overview.Positions.Where(p => p.MarketValueEur is null))
-        {
-            try
-            {
-                EurConversionDto cost = await this._toEur.ToEurAsync(new Money(position.Cost, position.Currency), rateDay, cancellationToken);
-                atCost += cost.AmountEur;
-                positionsAtCost++;
-            }
-            catch (ConversionNotAvailableException)
-            {
-                withoutValue++;
-            }
-        }
-
-        DateTime? pricesDay = overview.PricesAsOfUtc?.UtcDateTime.Date;
-        return (
-            InvestmentsLine(overview.MarketValueEur + atCost, pricesDay, null),
-            new NetWorthInvestmentsDto(overview.MarketValueEur, atCost, positionsAtCost, withoutValue));
+    /// <summary>What the investments of every line are made of: the priced positions at the market, the others at cost.</summary>
+    private static NetWorthInvestmentsDto InvestmentsSummary(IEnumerable<NetWorthLineDto> lines)
+    {
+        List<AccountPositionDto> positions = lines.SelectMany(l => l.Positions ?? Array.Empty<AccountPositionDto>()).ToList();
+        List<AccountPositionDto> atCost = positions.Where(p => p.AtCost && p.ValueEur is not null).ToList();
+        return new NetWorthInvestmentsDto(
+            positions.Where(p => !p.AtCost).Sum(p => p.ValueEur ?? 0m),
+            atCost.Sum(p => p.ValueEur ?? 0m),
+            atCost.Count,
+            positions.Count(p => p.ValueEur is null));
     }
 }

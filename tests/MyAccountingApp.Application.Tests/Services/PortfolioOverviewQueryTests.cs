@@ -233,6 +233,41 @@ public class PortfolioOverviewQueryTests
     }
 
     [Fact]
+    public async Task GetOverviewAsync_WithALotFilter_ComputesTheFifoOnlyOverTheAcceptedLots()
+    {
+        // A: two accounts hold it. Account one bought 10 for 100; account two bought 5 for 80 and sold 2 for 30 (3 left, 80 x 3/5 = 48).
+        // B belongs to no account of the filter. Prices: A 20.
+        AssetTransaction Lot(string symbol, decimal quantity, decimal amount, string source, AssetTransactionType type, int daysAgo) =>
+            new(new Transaction(Guid.NewGuid(), DateTime.UtcNow.AddDays(-daysAgo), $"{type} {symbol}", new Money(amount, "EUR"), TransactionCategory.INCOME), symbol, quantity, type, source);
+
+        FakePfRepo pfRepo = new(new[]
+        {
+            Lot("A", 10, 100, "one.csv", AssetTransactionType.Buy, 60),
+            Lot("A", 5, 80, "two.csv", AssetTransactionType.Buy, 50),
+            Lot("A", 2, 30, "two.csv", AssetTransactionType.Sell, 5),
+            Lot("B", 1, 7, "two.csv", AssetTransactionType.Buy, 5),
+        });
+        FakeMarketPriceService prices = new(new Dictionary<string, Money> { { "A", new Money(20m, "EUR") }, { "B", new Money(9m, "EUR") } });
+        PortfolioOverviewQuery query = new(pfRepo, prices, new FakeConversionRepository());
+
+        PortfolioOverviewDto whole = await query.GetOverviewAsync(AsOf);
+        PortfolioOverviewDto one = await query.GetOverviewAsync(AsOf, lot => lot.Source == "one.csv", CancellationToken.None);
+        PortfolioOverviewDto two = await query.GetOverviewAsync(AsOf, lot => lot.Source == "two.csv", CancellationToken.None);
+        PortfolioOverviewDto none = await query.GetOverviewAsync(AsOf, _ => false, CancellationToken.None);
+
+        PortfolioPositionRowDto rowOne = Assert.Single(one.Positions);
+        Assert.Equal((10m, 100m, 200m), (rowOne.Quantity, rowOne.Cost, rowOne.MarketValueEur));
+        PortfolioPositionRowDto aTwo = two.Positions.Single(p => p.Symbol == "A");
+        Assert.Equal((3m, 48m, 60m), (aTwo.Quantity, aTwo.Cost, aTwo.MarketValueEur));
+        Assert.Equal(69m, two.MarketValueEur);
+
+        // The whole portfolio is the one it always was: 13 A at 20 + 1 B at 9.
+        Assert.Equal(269m, whole.MarketValueEur);
+        Assert.Empty(none.Positions);
+        Assert.Equal(0m, none.MarketValueEur);
+    }
+
+    [Fact]
     public async Task GetOverviewAsync_DoesNotMergeOptionsIntoStockQuantity()
     {
         // A stock and an option sharing the same underlying are separate instruments: the

@@ -21,4 +21,13 @@ public interface IAccountValuationService
     /// <returns>The values, or null when the account does not exist.</returns>
     /// <exception cref="ArgumentException">The account is not a property, a liability or a crypto account.</exception>
     Task<AccountValuesDto?> GetValuesAsync(Guid accountId, DateTime asOf, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Values the open positions that belong to none of the given accounts, so that no lot is left out of the investments.
+    /// </summary>
+    /// <param name="asOf">The day. Only today has a value: the portfolio knows no past.</param>
+    /// <param name="countedAccountIds">The Funds and Brokerage accounts that are counted on their own; the lots of any other account, or of none, are the ones left.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>The positions and their value, or null when the day is not today.</returns>
+    Task<UnassignedInvestmentsDto?> GetUnassignedInvestmentsAsync(DateTime asOf, IReadOnlyCollection<Guid> countedAccountIds, CancellationToken cancellationToken = default);
 }

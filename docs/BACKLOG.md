@@ -220,6 +220,20 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 ## La línia d'Inversions barreja dues regles de taxa de canvi (PAT-5)
 
 - **Què**: el valor de mercat de la línia d'Inversions del patrimoni ve de `PortfolioOverviewQuery`, que converteix amb l'última taxa en o abans del dia **sense límit de dies** (`ConversionRepository.GetLatestOnOrBefore`); el cost de les posicions sense preu (valorades al cost) es converteix amb `IToEurConverter` (taxa exacta o ≤ 5 dies, `ConversionNotAvailableException` més enllà). Amb taxes velles dues posicions en la mateixa moneda es poden valorar amb taxes diferents.
-- **On**: `PortfolioOverviewQuery.ToEur` i `NetWorthQuery.InvestmentsAsync`.
+- **On**: `PortfolioOverviewQuery.ToEur` i `AccountValuationService.PositionsAsync` (des de PAT-6A; abans, `NetWorthQuery.InvestmentsAsync`).
 - **Com reproduir-lo**: una posició en USD amb preu i una altra sense preu, amb l'última taxa USD de fa més de 5 dies: la primera es converteix, la segona surt «sense valor».
-- **Gravetat**: baixa; desapareix quan el ticket de Funds/Brokerage substitueixi la línia provisional.
+- **Gravetat**: baixa; PAT-6A ha substituït la línia provisional per comptes però manté les dues regles (reaprofita l'overview), de manera que el problema continua per compte.
+
+## Una venda de lots en un compte no cobreix compres d'un altre (traspàs de títols) (PAT-6A)
+
+- **Què**: des de PAT-6A les posicions es calculen per compte (FIFO sobre els lots de les seves fonts), no globalment. Un traspàs de títols entre comptes que consti com una venda en un `Source` i una compra en un altre deixa el primer compte amb quantitat negativa (que l'overview exclou: només compta posicions llargues) i el segon amb la compra: el total de la classe Inversions pot ser més gran que el que donava l'overview global (que compensava la venda amb la compra).
+- **On**: `PortfolioOverviewQuery.GetOverviewAsync` amb filtre (`NetWorthQuery` / `AccountValuationService.PositionsAsync`).
+- **Com reproduir-lo**: un lot `Buy` de 10 AAA a `broker1.csv`, un `Sell` de 10 AAA a `broker1.csv` com a traspàs de sortida i un `Buy` de 10 AAA a `broker2.csv` com a traspàs d'entrada: el compte 2 val 10 AAA i el compte 1 no val res (correcte); però si només consta la sortida a `broker1.csv` sense la compra original, el compte 1 queda amb -10 i desapareix, i el compte 2 val 10 AAA mentre globalment seria 0.
+- **Com s'hauria de fer**: ticket propi si les dades reals ho mostren (no s'ha pogut comprovar sense dades): detectar-ho a Data Quality (`FIFO_SHORTFALL` per compte) abans de decidir un tractament.
+- **Gravetat**: baixa; depèn de les dades reals.
+
+## Una opció caducada que no s'ha tancat consta com a oberta (PAT-6A)
+
+- **Què**: el detall dels comptes `Funds`/`Brokerage` compta com a «obertes» les opcions amb quantitat neta diferent de zero, i les opcions que ja han expirat sense una pota de tancament (p. ex. les 7 potes IBKR 2026 pendents als pendents operatius) hi surten igualment.
+- **On**: `AccountValuationService.OpenOptionCount`.
+- **Gravetat**: informativa (les opcions no es valoren; només és el recompte de l'avís).

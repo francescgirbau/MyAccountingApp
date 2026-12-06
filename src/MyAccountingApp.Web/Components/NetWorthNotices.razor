@@ -6,6 +6,14 @@
     </MudAlert>
 }
 
+@if (NetWorthDisplay.UnassignedWarning(NetWorth) is string unassigned)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">
+        @unassigned
+        <MudLink Href="accounts">Go to Accounts</MudLink>
+    </MudAlert>
+}
+
 @code {
     [Parameter] public NetWorthDto NetWorth { get; set; } = default!;
 }

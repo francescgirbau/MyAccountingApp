@@ -2,6 +2,7 @@ using MyAccountingApp.Application.Services;
 using MyAccountingApp.Contracts;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
+using MyAccountingApp.Domain.Interfaces;
 using MyAccountingApp.Domain.ValueObjects;
 using MyAccountingApp.TestUtilities.Fakes;
 
@@ -14,13 +15,19 @@ public sealed class AccountValuationServiceTests
     private readonly FakeLoanRepository _loans = new();
     private readonly FakeLoanMovementRepository _movements = new();
     private readonly FakeConversionRepository _conversions = new();
+    private readonly FakeOptionRepository _options = new();
+    private readonly List<AssetTransaction> _lots = new();
+    private readonly Dictionary<string, Money> _prices = new();
 
     // The real converter over cached rates and no quota to fetch more: the rule of the app is "the exact day or up to 5 days before".
+    // The positions come from the real portfolio overview over fake lots and prices.
     private AccountValuationService Service => new(
         this._accounts,
         this._balances,
         new LoanQuery(this._loans, this._movements),
-        new ToEurConverter(new CurrencyRateService(this._conversions, new FakeCurrencyConverter(), Currencies.EUR, new FakeApiQuotaManager { CanConsumeResult = false }, new FakePendingWorkQueue())));
+        new ToEurConverter(new CurrencyRateService(this._conversions, new FakeCurrencyConverter(), Currencies.EUR, new FakeApiQuotaManager { CanConsumeResult = false }, new FakePendingWorkQueue())),
+        new PortfolioOverviewQuery(new LotsRepository(this._lots), new FakeMarketPriceService(this._prices), this._conversions),
+        this._options);
 
     private static LoanMovement Movement(Guid loanId, decimal amount, DateTime date, LoanMovementType type) =>
         new(Guid.NewGuid(), loanId, new Transaction(date, "Moviment", new Money(amount, "EUR"), TransactionCategory.LOAN_OUT), type);
@@ -48,6 +55,25 @@ public sealed class AccountValuationServiceTests
 
     private async Task<AccountValuationDto> ValueAsync(Account account, DateTime day) =>
         await this.Service.GetAsync(account.Id, day) ?? throw new InvalidOperationException("The account does not exist.");
+
+    private Account AddInvestment(AccountKind kind, string pattern, decimal ownership = 100m, string currency = "EUR")
+    {
+        Account account = this.Add(kind, currency, ownership);
+        this._accounts.Modify(book =>
+        {
+            book.Rules.Add(new SourceRule(Guid.NewGuid(), pattern, account.Id));
+            return true;
+        });
+        return account;
+    }
+
+    private void Lot(string source, string symbol, decimal quantity, decimal amount, string currency = "EUR") =>
+        this._lots.Add(new AssetTransaction(
+            new Transaction(Guid.NewGuid(), DateTime.Today.AddDays(-30), $"Buy {symbol}", new Money(amount, currency), TransactionCategory.INCOME),
+            symbol,
+            quantity,
+            AssetTransactionType.Buy,
+            source));
 
     private Guid FatherLoan()
     {
@@ -207,15 +233,14 @@ public sealed class AccountValuationServiceTests
     [Theory]
     [InlineData(AccountKind.Funds)]
     [InlineData(AccountKind.Brokerage)]
-    public async Task KindsWithTheirOwnTicket_HaveNoValueYet_EvenWithCheckpoints(AccountKind kind)
+    public async Task InvestmentAccounts_TakeTheirValueFromThePositions_NeverFromCheckpoints(AccountKind kind)
     {
         Account account = this.Add(kind, ownership: 50m);
         this.Entry(account, new DateTime(2025, 1, 31), 1000m);
 
-        AccountValuationDto valuation = await this.ValueAsync(account, new DateTime(2026, 1, 1));
+        AccountValuationDto valuation = await this.ValueAsync(account, DateTime.Today);
 
-        Assert.Equal(("none", null, null, null, 1), (valuation.Source, valuation.Value, valuation.AsOf, valuation.OwnShare, valuation.Sign));
-        Assert.Equal((null, null, null), (valuation.ValueEur, valuation.OwnShareEur, valuation.EurReason));
+        Assert.Equal((AccountValuationService.PositionsSource, 0m, 0m, 1), (valuation.Source, valuation.Value, valuation.OwnShare, valuation.Sign));
     }
 
     [Fact]
@@ -423,5 +448,129 @@ public sealed class AccountValuationServiceTests
         Assert.Equal(new[] { 0.75m, 0.5m }, values!.Entries.Select(e => e.Amount));
         Assert.Equal(new[] { "BTC", "BTC" }, values.Entries.Select(e => e.Currency));
         Assert.Equal((0.75m, 0.375m, 75000m, 37500m), (values.Valuation.Value, values.Valuation.OwnShare, values.Valuation.ValueEur, values.Valuation.OwnShareEur));
+    }
+
+    [Fact]
+    public async Task Get_OfABrokerageAccount_IsTheSumOfItsPositionsInEur_FromTheLotsOfItsSources()
+    {
+        // 1100 USD at 1.10 USD per EUR = 1000 EUR. AAA: 10 x 20 = 200. USD1: 2 x 550 USD = 1100 USD = 1000 EUR. The other file's lot is not its.
+        this.Rates(DateTime.Today, (Currencies.USD, 1.10m));
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv", currency: "USD");
+        this.Lot("broker.csv", "AAA", 10m, 100m);
+        this.Lot("broker.csv", "USD1", 2m, 900m, "USD");
+        this.Lot("other.csv", "ZZZ", 1m, 5000m);
+        this._prices["AAA"] = new Money(20m, "EUR");
+        this._prices["USD1"] = new Money(550m, "USD");
+        this._prices["ZZZ"] = new Money(9999m, "EUR");
+
+        AccountValuationDto result = await this.ValueAsync(broker, DateTime.Today);
+
+        // Positions are in several currencies: the value is already in EUR, whatever the currency of the account.
+        Assert.Equal((AccountValuationService.PositionsSource, "EUR", 1200m, 1200m, 1200m, 1), (result.Source, result.Currency, result.Value, result.ValueEur, result.OwnShareEur, result.Sign));
+        Assert.Null(result.EurReason);
+        Assert.NotNull(result.AsOf);
+        Assert.Equal(new[] { "AAA", "USD1" }, result.Positions!.Select(p => p.Symbol));
+        Assert.Equal(new[] { 200m, 1000m }, result.Positions!.Select(p => p.ValueEur!.Value));
+    }
+
+    [Fact]
+    public async Task Get_OfAFundsAccountHeldAtHalf_GivesHalfAsItsOwnShare()
+    {
+        Account fund = this.AddInvestment(AccountKind.Funds, "fund*.csv", ownership: 50m);
+        this.Lot("fund.csv", "FUND_A", 2.5m, 200m);
+        this._prices["FUND_A"] = new Money(100m, "EUR");
+
+        AccountValuationDto result = await this.ValueAsync(fund, DateTime.Today);
+
+        Assert.Equal((250m, 125m, 125m), (result.Value, result.OwnShare, result.OwnShareEur));
+    }
+
+    [Fact]
+    public async Task Get_OfAnInvestmentAccount_ValuesAPositionWithoutPriceAtCost_AndOneWithoutRateAsNothing()
+    {
+        // 1100 USD at 1.10 USD per EUR = 1000 EUR. CHF has no rate: that position has no value and does not add up.
+        this.Rates(DateTime.Today, (Currencies.USD, 1.10m));
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Lot("broker.csv", "BBB", 1m, 300m);
+        this.Lot("broker.csv", "CCC", 1m, 1100m, "USD");
+        this.Lot("broker.csv", "DDD", 1m, 50m, "CHF");
+
+        AccountValuationDto result = await this.ValueAsync(broker, DateTime.Today);
+
+        Assert.Equal(1300m, result.Value);
+        Assert.Null(result.AsOf);
+        Assert.Equal(
+            new (string, decimal?, bool)[] { ("BBB", 300m, true), ("CCC", 1000m, true), ("DDD", null, true) },
+            result.Positions!.Select(p => (p.Symbol, p.ValueEur, p.AtCost)));
+    }
+
+    [Fact]
+    public async Task Get_OfAnInvestmentAccountWithoutLots_IsZero_NotNoValue()
+    {
+        Account fund = this.AddInvestment(AccountKind.Funds, "fund*.csv");
+
+        AccountValuationDto result = await this.ValueAsync(fund, DateTime.Today);
+
+        Assert.Equal((AccountValuationService.PositionsSource, 0m, 0m, 0), (result.Source, result.Value, result.OwnShareEur, result.OpenOptionCount));
+        Assert.Empty(result.Positions!);
+        Assert.Null(result.AsOf);
+    }
+
+    [Fact]
+    public async Task Get_OfAnInvestmentAccountOnAnotherDayThanToday_HasNoValue()
+    {
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Lot("broker.csv", "AAA", 1m, 10m);
+        this._prices["AAA"] = new Money(20m, "EUR");
+
+        AccountValuationDto yesterday = await this.ValueAsync(broker, DateTime.Today.AddDays(-1));
+        AccountValuationDto tomorrow = await this.ValueAsync(broker, DateTime.Today.AddDays(1));
+
+        Assert.All(new[] { yesterday, tomorrow }, v => Assert.Equal((AccountValuationService.NoSource, (decimal?)null, null), (v.Source, v.Value, v.Positions)));
+    }
+
+    [Fact]
+    public async Task GetUnassignedInvestments_AreTheLotsOfNoCountedAccount_AndNullOnAnotherDay()
+    {
+        Account broker = this.AddInvestment(AccountKind.Brokerage, "broker*.csv");
+        this.Lot("broker.csv", "AAA", 10m, 100m);
+        this.Lot("loose.csv", "BBB", 2m, 40m);
+        this._prices["AAA"] = new Money(20m, "EUR");
+        this._prices["BBB"] = new Money(30m, "EUR");
+
+        UnassignedInvestmentsDto? counted = await this.Service.GetUnassignedInvestmentsAsync(DateTime.Today, new[] { broker.Id });
+        UnassignedInvestmentsDto? notCounted = await this.Service.GetUnassignedInvestmentsAsync(DateTime.Today, Array.Empty<Guid>());
+        UnassignedInvestmentsDto? past = await this.Service.GetUnassignedInvestmentsAsync(DateTime.Today.AddDays(-1), new[] { broker.Id });
+
+        Assert.Equal(("BBB", 60m), (Assert.Single(counted!.Positions).Symbol, counted.ValueEur));
+
+        // Without the broker counted on its own, its lots are left too: 200 + 60.
+        Assert.Equal(260m, notCounted!.ValueEur);
+        Assert.Null(past);
+    }
+
+    private sealed class LotsRepository : IPortfolioRepository
+    {
+        private readonly List<AssetTransaction> _lots;
+
+        public LotsRepository(List<AssetTransaction> lots) => this._lots = lots;
+
+        public void AddOrUpdate(AssetTransaction assetTransaction) => this._lots.Add(assetTransaction);
+
+        public IEnumerable<AssetTransaction> GetAssetTransactions(string symbol) => this._lots.Where(l => l.Symbol == symbol);
+
+        public IEnumerable<AssetTransaction> GetAllTransactions() => this._lots;
+
+        public bool Delete(Guid transactionId) => this._lots.RemoveAll(l => l.Transaction.Id == transactionId) > 0;
+
+        public void Initialize(IEnumerable<AssetTransaction> transactions)
+        {
+            this._lots.Clear();
+            this._lots.AddRange(transactions);
+        }
+
+        public int DeleteByYear(int year) => this._lots.RemoveAll(l => l.Transaction.Date.Year == year);
+
+        public void Modify(Func<List<AssetTransaction>, bool> change) => throw new NotImplementedException();
     }
 }
