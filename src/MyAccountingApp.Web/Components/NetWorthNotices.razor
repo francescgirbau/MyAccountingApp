@@ -1,0 +1,11 @@
+@if (NetWorthDisplay.Warning(NetWorth) is string warning)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4">
+        @warning
+        <MudLink Href="accounts">Review the accounts</MudLink>
+    </MudAlert>
+}
+
+@code {
+    [Parameter] public NetWorthDto NetWorth { get; set; } = default!;
+}

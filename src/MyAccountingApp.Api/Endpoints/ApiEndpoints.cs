@@ -24,5 +24,6 @@ public static class ApiEndpoints
         app.MapAccountEndpoints();
         app.MapBalanceEndpoints();
         app.MapAccountValuationEndpoints();
+        app.MapNetWorthEndpoints();
     }
 }

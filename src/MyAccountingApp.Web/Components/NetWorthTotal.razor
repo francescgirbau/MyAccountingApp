@@ -1,0 +1,12 @@
+<MudPaper Class="pa-6 mb-4" Outlined="true">
+    <MudText Typo="Typo.body2" Class="mud-text-secondary">Net worth on @NetWorth.AsOf.ToString("yyyy-MM-dd")</MudText>
+    <MudText Typo="Typo.h2" Class="@(NetWorth.NetWorthEur < 0 ? "mud-error-text" : null)">@NetWorthDisplay.NetWorth(NetWorth.NetWorthEur)</MudText>
+    <div class="d-flex flex-wrap gap-6 mt-2">
+        <MudText Typo="Typo.body1" Class="mud-text-secondary">Assets <strong>@NetWorthDisplay.Eur(NetWorth.AssetsEur)</strong></MudText>
+        <MudText Typo="Typo.body1" Class="mud-text-secondary">Debts <strong>@NetWorthDisplay.Eur(NetWorth.LiabilitiesEur, -1)</strong></MudText>
+    </div>
+</MudPaper>
+
+@code {
+    [Parameter] public NetWorthDto NetWorth { get; set; } = default!;
+}

@@ -1,0 +1,71 @@
+<MudPaper Class="pa-4 mb-4" Outlined="true">
+    <div class="d-flex flex-wrap align-baseline gap-4 mb-2">
+        <MudText Typo="Typo.h5">@NetWorthDisplay.ClassTitle(Section.Key)</MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.h6">@NetWorthDisplay.Eur(Section.TotalEur, Section.Sign)</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary" Style="min-width: 4.5rem; text-align: right">@NetWorthDisplay.Percent(Section.PercentOfAssets)</MudText>
+    </div>
+
+    @if (Section.Lines.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">No accounts in this class.</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Outlined="true">
+            <thead>
+                <tr>
+                    <th>Account</th>
+                    <th class="text-right">Value</th>
+                    <th class="text-right">Your share (EUR)</th>
+                    <th>Data of</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (NetWorthLineDto line in Section.Lines)
+                {
+                    <tr>
+                        <td>
+                            @line.Name
+                            @if (line.OwnershipPercent < 100m)
+                            {
+                                <span class="mud-text-secondary"> (@line.OwnershipPercent.ToString("0.##")%)</span>
+                            }
+                        </td>
+                        <td class="text-right">@NetWorthDisplay.Value(line)</td>
+                        <td class="text-right @(line.OwnShareEur is null ? "mud-text-secondary" : null)">@NetWorthDisplay.OwnShare(line, Section.Sign)</td>
+                        <td>
+                            @if (line.AsOf is DateTime dataDay)
+                            {
+                                @dataDay.ToString("yyyy-MM-dd")
+                                @if (line.IsStale && line.AgeDays is int age)
+                                {
+                                    <MudTooltip Text="@NetWorthDisplay.StaleTooltip(age)" Placement="Placement.Top">
+                                        <MudIcon Icon="@Icons.Material.Filled.WarningAmber" Color="Color.Warning" Size="Size.Small" Class="ml-1" aria-label="@NetWorthDisplay.StaleTooltip(age)" />
+                                    </MudTooltip>
+                                }
+                            }
+                            else
+                            {
+                                <span class="mud-text-secondary">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+
+    @if (Section.Key == "Investments")
+    {
+        @foreach (string note in NetWorthDisplay.InvestmentNotes(Investments))
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary d-block mt-1">@note</MudText>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter] public NetWorthClassDto Section { get; set; } = default!;
+    [Parameter] public NetWorthInvestmentsDto? Investments { get; set; }
+}
