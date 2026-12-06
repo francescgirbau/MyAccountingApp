@@ -1,12 +1,12 @@
 <MudPaper Class="pa-4 mt-6" Outlined="true">
     <div class="d-flex align-center mb-2">
-        <MudText Typo="Typo.h5">Values — @Account.Name</MudText>
+        <MudText Typo="Typo.h5">@(IsCrypto ? "Quantities" : "Values") — @Account.Name</MudText>
         <MudSpacer />
         @if (Values is not null && Values.LoanId is null)
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
                        OnClick="@(() => OnAdd.InvokeAsync())">
-                Add value
+                @(IsCrypto ? "Add quantity" : "Add value")
             </MudButton>
         }
         <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Close values"
@@ -23,16 +23,32 @@
         {
             <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
                 <thead>
-                    <tr><th>Current value</th><th>Your share (@Account.OwnershipPercent.ToString("0.##")%)</th><th>Data of</th></tr>
+                    <tr>
+                        <th>@(IsCrypto ? "Current quantity" : "Current value")</th>
+                        <th>Your share (@Account.OwnershipPercent.ToString("0.##")%)</th>
+                        <th>Value in EUR</th>
+                        <th>Your share in EUR</th>
+                        <th>Data of</th>
+                    </tr>
                 </thead>
                 <tbody>
                     <tr>
-                        <td>@value.ToString("N2") @Values.Valuation.Currency</td>
-                        <td>@Values.Valuation.OwnShare!.Value.ToString("N2") @Values.Valuation.Currency</td>
+                        <td>@AccountAmountFormat.Amount(value, Account) @Values.Valuation.Currency</td>
+                        <td>@AccountAmountFormat.Amount(Values.Valuation.OwnShare!.Value, Account) @Values.Valuation.Currency</td>
+                        <td>@AccountAmountFormat.Eur(Values.Valuation.ValueEur, Values.Valuation)</td>
+                        <td>@AccountAmountFormat.Eur(Values.Valuation.OwnShareEur, Values.Valuation)</td>
                         <td>@Values.Valuation.AsOf!.Value.ToString("yyyy-MM-dd")</td>
                     </tr>
                 </tbody>
             </MudSimpleTable>
+
+            @if (Values.Valuation.EurReason == "NoFxRate")
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-4">
+                    There is no exchange rate for @Values.Valuation.Currency on @Values.Valuation.AsOf!.Value.ToString("yyyy-MM-dd") (nor in the five days before),
+                    so the value in EUR cannot be shown.
+                </MudAlert>
+            }
         }
 
         @if (Values.LoanId is Guid)
@@ -49,30 +65,42 @@
         else if (Values.Entries.Count == 0)
         {
             <MudAlert Severity="Severity.Info" Dense="true">
-                No values yet. Add the figure of the document exactly as it reads (for example the WOZ value, or the outstanding capital of the
-                jaaroverzicht), with the day it holds from. The ownership percent is applied for you.
+                @if (IsCrypto)
+                {
+                    <span>
+                        No quantities yet. Add how many @Account.Currency you hold, with the day it holds from (the amount shown by your wallet or exchange).
+                        It is kept until the next quantity. The ownership percent is applied for you.
+                    </span>
+                }
+                else
+                {
+                    <span>
+                        No values yet. Add the figure of the document exactly as it reads (for example the WOZ value, or the outstanding capital of the
+                        jaaroverzicht), with the day it holds from. The ownership percent is applied for you.
+                    </span>
+                }
             </MudAlert>
         }
         else
         {
-            <MudText Typo="Typo.subtitle1" Class="mb-1">Values</MudText>
+            <MudText Typo="Typo.subtitle1" Class="mb-1">@(IsCrypto ? "Quantities" : "Values")</MudText>
             <MudTable Items="@Values.Entries" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
                 <HeaderContent>
                     <MudTh>Holds from</MudTh>
-                    <MudTh>Value</MudTh>
+                    <MudTh>@(IsCrypto ? "Quantity" : "Value")</MudTh>
                     <MudTh>Your share</MudTh>
                     <MudTh>Note</MudTh>
                     <MudTh>Actions</MudTh>
                 </HeaderContent>
                 <RowTemplate>
                     <MudTd DataLabel="Holds from">@context.Date.ToString("yyyy-MM-dd")</MudTd>
-                    <MudTd DataLabel="Value">@context.Amount.ToString("N2") @context.Currency</MudTd>
-                    <MudTd DataLabel="Your share">@((context.Amount * Account.OwnershipPercent / 100m).ToString("N2")) @context.Currency</MudTd>
+                    <MudTd DataLabel="@(IsCrypto ? "Quantity" : "Value")">@AccountAmountFormat.Amount(context.Amount, Account) @context.Currency</MudTd>
+                    <MudTd DataLabel="Your share">@AccountAmountFormat.Amount(context.Amount * Account.OwnershipPercent / 100m, Account) @context.Currency</MudTd>
                     <MudTd DataLabel="Note">@(context.Note ?? "—")</MudTd>
                     <MudTd DataLabel="Actions">
-                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit value"
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="@(IsCrypto ? "Edit quantity" : "Edit value")"
                                        OnClick="@(() => OnEdit.InvokeAsync(context))" />
-                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete value"
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="@(IsCrypto ? "Delete quantity" : "Delete value")"
                                        OnClick="@(() => OnDelete.InvokeAsync(context))" />
                     </MudTd>
                 </RowTemplate>
@@ -88,4 +116,6 @@
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<AccountValueEntryDto> OnEdit { get; set; }
     [Parameter] public EventCallback<AccountValueEntryDto> OnDelete { get; set; }
+
+    private bool IsCrypto => Account.Kind == "Crypto";
 }

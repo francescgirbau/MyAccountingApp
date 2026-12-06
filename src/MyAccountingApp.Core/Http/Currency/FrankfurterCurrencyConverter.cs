@@ -41,13 +41,13 @@ public class FrankfurterCurrencyConverter : ICurrencyConverter
     /// Initializes a new instance of the <see cref="FrankfurterCurrencyConverter"/> class.
     /// </summary>
     /// <param name="httpClient">Optional HTTP client; a new one is created if not provided.</param>
-    /// <param name="excludedCurrencies">Optional list of currency codes to exclude from requests (BTC is always excluded).</param>
+    /// <param name="excludedCurrencies">Optional list of currency codes to exclude from requests (every cryptocurrency is always excluded).</param>
     /// <param name="baseUrl">Optional base URL of the Frankfurter API.</param>
     public FrankfurterCurrencyConverter(HttpClient? httpClient = null, IReadOnlyCollection<string>? excludedCurrencies = null, string baseUrl = DefaultBaseUrl)
     {
         this._httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         this._excludedCurrencies = (excludedCurrencies ?? Array.Empty<string>())
-            .Append("BTC")
+            .Concat(Enum.GetValues<Currencies>().Where(currency => currency.IsCrypto()).Select(currency => currency.ToString()))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         this._baseUrl = baseUrl.TrimEnd('/');

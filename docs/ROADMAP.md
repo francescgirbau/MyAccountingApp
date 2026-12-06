@@ -55,6 +55,7 @@
 | PAT-1 | feat(comptes): definir comptes i regles de font i assignar-hi les dades existents (`accounts.json`, `/api/accounts*`, pàgina Accounts, columna Account a Transactions) | 🟡 PR obert |
 | PAT-2 | feat(saldos): saldos dels comptes d'efectiu, calculat contra real (`balances.json`, checkpoints manuals i d'ABN AMRO/Revolut en importar, acció «Importar només saldos», avís `BALANCE_MISMATCH` a Data Quality, panell de saldos a Accounts) | 🟡 PR obert |
 | PAT-3 | feat(valors): valors del pis, la hipoteca i el préstec del pare (`Account.LoanId`, valors manuals amb data i nota reaprofitant els checkpoints, servei `AccountValuationService` que dona el valor de qualsevol compte a una data, `GET /api/accounts/{id}/value`, panell Values i selector de préstec a Accounts) | 🟡 PR obert |
+| PAT-4 | feat(valor-eur): valor en EUR de tots els comptes i cripto en custòdia pròpia (ADA a CoinGecko amb `CurrencyApi:CoinGeckoCoins`, `Currencies.ADA`, comptes `Crypto` amb la quantitat de monedes a mà com a checkpoints, `ValueEur`/`OwnShareEur`/`EurReason` a `AccountValuationService`, panell de quantitats i EUR a Accounts) | 🟡 PR obert |
 | PAT-2B | fix(importadors): el sentit de les transferències el decideix el signe de l'import (negatiu → `TRANSFER`, positiu → `DEPOSIT`) a ABN AMRO, MyInvestor, SelfBank, Degiro i els CSV genèrics; les dades ja importades no es toquen (es corregiran amb la recàrrega final, REF-1) | 🟡 PR obert |
 
 ## Llegenda

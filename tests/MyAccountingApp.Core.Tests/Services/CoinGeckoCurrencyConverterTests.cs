@@ -25,6 +25,46 @@ public class CoinGeckoCurrencyConverterTests
     }
 
     [Fact]
+    public async Task FetchAllRatesAsync_ForAda_QuotesItsOwnCoinAndNeverBtc()
+    {
+        // Arrange: 0.8 EUR per ADA, so 1.25 ADA per EUR.
+        CapturingHandler handler = new("""{"market_data":{"current_price":{"eur":0.8}}}""");
+        CoinGeckoCurrencyConverter converter = new(new HttpClient(handler), "cardano", currency: Currencies.ADA);
+
+        // Act
+        Dictionary<string, decimal> result = await converter.FetchAllRatesAsync(Currencies.EUR, new DateTime(2025, 1, 2));
+
+        // Assert
+        KeyValuePair<string, decimal> quote = Assert.Single(result);
+        Assert.Contains("/coins/cardano/history", handler.LastUrl);
+        Assert.Equal("EURADA", quote.Key);
+        Assert.Equal(1.25m, quote.Value);
+    }
+
+    [Fact]
+    public async Task FetchRangeAsync_ForAda_QuotesItsOwnCoin_AndSkipsARequestThatDoesNotAskForIt()
+    {
+        // Arrange
+        CapturingHandler handler = new("""{"prices":[[1735689600000,0.8],[1735776000000,0.5]]}""");
+        CoinGeckoCurrencyConverter converter = new(new HttpClient(handler), "cardano", currency: Currencies.ADA);
+
+        // Act
+        IReadOnlyDictionary<DateOnly, Dictionary<string, decimal>> result = await converter.FetchRangeAsync(
+            Currencies.EUR, new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 2), new[] { Currencies.ADA });
+        string? urlWhenAsked = handler.LastUrl;
+        handler.LastUrl = null;
+        IReadOnlyDictionary<DateOnly, Dictionary<string, decimal>> btcOnly = await converter.FetchRangeAsync(
+            Currencies.EUR, new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 2), new[] { Currencies.BTC });
+
+        // Assert: 1 / 0.8 = 1.25 and 1 / 0.5 = 2 ADA per EUR.
+        Assert.Contains("/coins/cardano/market_chart/range", urlWhenAsked);
+        Assert.Equal(1.25m, result[new DateOnly(2025, 1, 1)]["EURADA"]);
+        Assert.Equal(2m, result[new DateOnly(2025, 1, 2)]["EURADA"]);
+        Assert.Empty(btcOnly);
+        Assert.Null(handler.LastUrl);
+    }
+
+    [Fact]
     public async Task FetchAllRatesAsync_UsesDayFirstDateFormat_InHistoryUrl()
     {
         // Arrange
@@ -144,17 +184,24 @@ public class CoinGeckoCurrencyConverterTests
 
     private sealed class CapturingHandler : HttpMessageHandler
     {
+        private readonly string _body;
+
+        public CapturingHandler(string body = """{"market_data":{"current_price":{"eur":60000}}}""")
+        {
+            this._body = body;
+        }
+
         /// <summary>
-        /// Gets the URL of the last handled request.
+        /// Gets or sets the URL of the last handled request.
         /// </summary>
-        public string? LastUrl { get; private set; }
+        public string? LastUrl { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             this.LastUrl = request.RequestUri?.ToString();
             HttpResponseMessage response = new(HttpStatusCode.OK)
             {
-                Content = new StringContent("""{"market_data":{"current_price":{"eur":60000}}}"""),
+                Content = new StringContent(this._body),
             };
             return Task.FromResult(response);
         }

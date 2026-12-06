@@ -1,10 +1,17 @@
 <MudDialog Visible="@Visible" VisibleChanged="@SetVisibleAsync">
     <TitleContent>
-        <MudText Typo="Typo.h6">@(Entry is null ? "New value" : "Edit value")</MudText>
+        <MudText Typo="Typo.h6">@(Crypto ? (Entry is null ? "New quantity" : "Edit quantity") : (Entry is null ? "New value" : "Edit value"))</MudText>
     </TitleContent>
     <DialogContent>
         <MudText Typo="Typo.body2" Class="mb-3 mud-text-secondary">
-            The figure as the document reads, whole (the WOZ value, the outstanding capital), from the day it holds. It is kept until the next value.
+            @if (Crypto)
+            {
+                <span>The number of coins you hold, whole (as your wallet or exchange shows it), from the day it holds. It is kept until the next quantity.</span>
+            }
+            else
+            {
+                <span>The figure as the document reads, whole (the WOZ value, the outstanding capital), from the day it holds. It is kept until the next value.</span>
+            }
         </MudText>
         <MudGrid>
             <MudItem xs="12" sm="6">
@@ -14,10 +21,10 @@
                 <MudTextField T="string" Value="@Currency" Label="Currency" Variant="Variant.Outlined" ReadOnly="true" />
             </MudItem>
             <MudItem xs="12">
-                <MudNumericField T="decimal" @bind-Value="_amount" Label="Value" Variant="Variant.Outlined" Format="0.00" />
+                <MudNumericField T="decimal" @bind-Value="_amount" Label="@(Crypto ? "Quantity" : "Value")" Variant="Variant.Outlined" Format="@(Crypto ? "0.########" : "0.00")" />
             </MudItem>
             <MudItem xs="12">
-                <MudTextField @bind-Value="_note" Label="Note (for example WOZ 2026)" Variant="Variant.Outlined" Lines="2" />
+                <MudTextField @bind-Value="_note" Label="@(Crypto ? "Note (for example Ledger, Yoroi)" : "Note (for example WOZ 2026)")" Variant="Variant.Outlined" Lines="2" />
             </MudItem>
         </MudGrid>
     </DialogContent>
@@ -36,6 +43,9 @@
 
     /// <summary>The currency of the account, which every value is in.</summary>
     [Parameter] public string Currency { get; set; } = "EUR";
+
+    /// <summary>True for a crypto account: the amount is a quantity of coins, written with up to eight decimals.</summary>
+    [Parameter] public bool Crypto { get; set; }
     [Parameter] public EventCallback<BalanceFormValue> OnSubmit { get; set; }
 
     private DateTime? _date;

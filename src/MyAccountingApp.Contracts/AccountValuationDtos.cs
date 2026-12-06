@@ -1,8 +1,9 @@
 namespace MyAccountingApp.Contracts;
 
 /// <summary>
-/// What an account is worth on a day, in the currency of the account. The sign is not applied to the value:
-/// a mortgage of 200000 has a value of 200000 and a sign of -1.
+/// What an account is worth on a day, in the currency of the account and in EUR. The sign is not applied to the value:
+/// a mortgage of 200000 has a value of 200000 and a sign of -1. For a crypto account the currency is the coin
+/// (<c>BTC</c>, <c>ADA</c>) and the value is the quantity of coins.
 /// </summary>
 /// <param name="AccountId">The account.</param>
 /// <param name="Date">The day the value is read at.</param>
@@ -12,6 +13,10 @@ namespace MyAccountingApp.Contracts;
 /// <param name="OwnShare"><c>Value</c> times the ownership percent over 100, or null without a value.</param>
 /// <param name="Sign">+1 for assets, -1 for a liability.</param>
 /// <param name="Source"><c>checkpoint</c> (a balance or a value typed in), <c>loan</c> (the outstanding capital of a linked loan) or <c>none</c>.</param>
+/// <param name="ValueEur"><c>Value</c> in EUR at the rate of the day of the data (<c>AsOf</c>; the exact rate or the one up to 5 days before),
+/// or null without a value or without a rate (see <c>EurReason</c>). Never a made-up 0.</param>
+/// <param name="OwnShareEur"><c>OwnShare</c> in EUR at that same rate, or null under the same conditions as <c>ValueEur</c>.</param>
+/// <param name="EurReason"><c>NoFxRate</c> when there is a value but no rate to convert it; null otherwise.</param>
 public sealed record AccountValuationDto(
     Guid AccountId,
     DateTime Date,
@@ -20,14 +25,17 @@ public sealed record AccountValuationDto(
     DateTime? AsOf,
     decimal? OwnShare,
     int Sign,
-    string Source);
+    string Source,
+    decimal? ValueEur = null,
+    decimal? OwnShareEur = null,
+    string? EurReason = null);
 
 /// <summary>
-/// A value typed in by hand for a property or a liability: the document figure as it reads, in the account currency.
+/// A value typed in by hand for a property, a liability or a crypto account: the document figure as it reads, in the account currency.
 /// </summary>
 /// <param name="Id">The checkpoint that stores it.</param>
 /// <param name="Date">The day it holds from.</param>
-/// <param name="Amount">The value.</param>
+/// <param name="Amount">The value, or the quantity of coins for a crypto account.</param>
 /// <param name="Currency">The currency.</param>
 /// <param name="Note">A free note such as "WOZ 2026", or null.</param>
 public sealed record AccountValueEntryDto(
@@ -38,7 +46,7 @@ public sealed record AccountValueEntryDto(
     string? Note);
 
 /// <summary>
-/// The values of a property or a liability: where it stands today and the entries behind it.
+/// The values of a property, a liability or a crypto account: where it stands today and the entries behind it.
 /// </summary>
 /// <param name="AccountId">The account.</param>
 /// <param name="Valuation">The valuation today.</param>

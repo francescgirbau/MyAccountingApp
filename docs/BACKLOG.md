@@ -194,3 +194,25 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **On**: `CompositeCurrencyConverter` i `CoinGeckoCurrencyConverter` (Core), `CurrencyRateService.GetConversionAsync` (Application).
 - **Com reproduir-lo**: amb fakes, un proveïdor fiat que respon i un de BTC que llanci `CurrencyApiQuotaExceededException`; `FetchAllRatesAsync` no retorna cap taxa.
 - **Gravetat**: mitjana (conversions a EUR amb taxes antigues o no disponibles, i càrrega lenta: `/api/portfolio/return` va trigar 7 s).
+
+## Els dies de conversions ja desats abans de PAT-4 no tenen la taxa d'ADA
+
+- **Què**: la cache de conversions desa un registre per dia amb totes les taxes. Els dies desats abans d'afegir ADA no en porten, i `GetConversionAsync` serveix el dia desat sense tornar-lo a demanar: un compte `Crypto` en ADA amb una quantitat d'una data antiga mostra `NoFxRate` (sense valor en EUR) fins que es torna a sincronitzar aquell tram.
+- **On**: `CurrencyRateService.GetConversionAsync` (Application); `POST /api/conversions/sync` ho arregla per rangs.
+- **Com reproduir-lo**: crear un compte `Crypto` amb moneda `ADA`, entrar-hi una quantitat amb una data de fa mesos i mirar el panell de quantitats: «No exchange rate».
+- **Com s'hauria de fer**: ara, `POST /api/conversions/sync` amb `from`/`to` que cobreixin les dates de les quantitats d'ADA (cal quota/xarxa; CoinGecko gratuït limita l'històric). Ticket propi si es vol automàtic: tornar a demanar un dia quan li falta una cripto configurada.
+- **Gravetat**: baixa (és una passada manual, una sola vegada).
+
+## Un error de CoinGecko en una moneda fa fallar tota la sincronització del tram
+
+- **Què**: `CompositeCurrencyConverter` demana les cripto una darrere l'altra i qualsevol excepció (p. ex. un 429 d'ADA) s'ha propagat: el tram sencer, fiat inclosa, no es desa. Abans només hi havia BTC; amb ADA hi ha el doble de peticions a CoinGecko per sincronització i el risc és més gran.
+- **On**: `CompositeCurrencyConverter.FetchAllRatesAsync` / `FetchRangeAsync` (Core).
+- **Com reproduir-lo**: provar-ho amb un proveïdor cripto que llenci en la segona moneda: el resultat fiat es perd.
+- **Com s'hauria de fer**: ticket propi: aïllar l'error de cada proveïdor dedicat (registrar-lo i seguir amb la resta) o decidir explícitament que el tram falla sencer.
+- **Gravetat**: mitjana si CoinGecko limita amb freqüència; informativa en cas contrari.
+
+## `ValueEur` i `OwnShareEur` poden diferir d'un cèntim
+
+- **Què**: `ToEurConverter` arrodoneix a 2 decimals cada conversió i `OwnShareEur` es converteix a part de `ValueEur` (no és `ValueEur × %`). Amb un 50 % i un import imparell les dues xifres poden no quadrar al cèntim.
+- **On**: `AccountValuationService.ToEurAsync`, `ToEurConverter.ToEurAsync`.
+- **Gravetat**: informativa; PAT-5 (suma de patrimoni) ha de decidir si suma `OwnShareEur` (recomanat, és el que s'ha convertit sense error acumulat).

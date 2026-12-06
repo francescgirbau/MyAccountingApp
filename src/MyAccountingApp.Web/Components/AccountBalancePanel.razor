@@ -23,6 +23,23 @@
     }
     else
     {
+        @if (Valuation?.Value is decimal value)
+        {
+            <MudText Typo="Typo.subtitle1" Class="mb-1">Value of the account</MudText>
+            <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
+                <thead>
+                    <tr><th>Real balance (@Valuation.Currency)</th><th>Value in EUR</th><th>Data of</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@AccountAmountFormat.Amount(value, Account) @Valuation.Currency</td>
+                        <td>@AccountAmountFormat.Eur(Valuation.ValueEur, Valuation)</td>
+                        <td>@Valuation.AsOf!.Value.ToString("yyyy-MM-dd")</td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+        }
+
         <MudText Typo="Typo.subtitle1" Class="mb-1">Where it stands on @Balance.AsOf.ToString("yyyy-MM-dd")</MudText>
         <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
             <thead>
@@ -92,6 +109,9 @@
 @code {
     [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
     [Parameter] public AccountBalanceDto? Balance { get; set; }
+
+    /// <summary>The value of the account today in its own currency and in EUR, or null while it loads.</summary>
+    [Parameter] public AccountValuationDto? Valuation { get; set; }
     [Parameter] public EventCallback OnAdd { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
     [Parameter] public EventCallback<BalanceCheckpointDto> OnEdit { get; set; }

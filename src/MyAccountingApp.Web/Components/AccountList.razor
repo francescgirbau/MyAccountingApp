@@ -56,7 +56,7 @@ else
                                    Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"
                                    OnClick="@(() => OnBalances.InvokeAsync(context))" />
                 }
-                @if (context.Kind == "Property" || context.Kind == "Liability")
+                @if (context.Kind == "Property" || context.Kind == "Liability" || context.Kind == "Crypto")
                 {
                     <MudIconButton Icon="@Icons.Material.Filled.RequestQuote" Size="Size.Small" aria-label="Values"
                                    Color="@(context.Id == SelectedId ? Color.Primary : Color.Default)"

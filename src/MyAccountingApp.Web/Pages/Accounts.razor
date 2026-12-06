@@ -24,7 +24,7 @@ else
 
     @if (_balanceAccount is not null)
     {
-        <AccountBalancePanel Account="@_balanceAccount" Balance="@_balance"
+        <AccountBalancePanel Account="@_balanceAccount" Balance="@_balance" Valuation="@_balanceValuation"
                              OnAdd="@OpenNewBalanceDialog" OnClose="@CloseBalances"
                              OnEdit="@OpenEditBalanceDialog" OnDelete="@OpenDeleteBalanceDialog" />
     }
@@ -53,9 +53,10 @@ else
 
 <AccountBalanceDeleteDialog @bind-Visible="_showBalanceDeleteDialog" Target="@_balanceDeleteTarget" OnConfirm="@DeleteBalanceAsync" />
 
-<AccountValueDialog @bind-Visible="_showValueDialog" Entry="@_valueEditTarget" Currency="@(_valuesAccount?.Currency ?? "EUR")" OnSubmit="@SaveValueAsync" />
+<AccountValueDialog @bind-Visible="_showValueDialog" Entry="@_valueEditTarget" Currency="@(_valuesAccount?.Currency ?? "EUR")"
+                    Crypto="@(_valuesAccount?.Kind == "Crypto")" OnSubmit="@SaveValueAsync" />
 
-<AccountValueDeleteDialog @bind-Visible="_showValueDeleteDialog" Target="@_valueDeleteTarget" OnConfirm="@DeleteValueAsync" />
+<AccountValueDeleteDialog @bind-Visible="_showValueDeleteDialog" Target="@_valueDeleteTarget" Crypto="@(_valuesAccount?.Kind == "Crypto")" OnConfirm="@DeleteValueAsync" />
 
 @code {
     private List<AccountDto> _accounts = new();
@@ -75,6 +76,7 @@ else
 
     private AccountDto? _balanceAccount;
     private AccountBalanceDto? _balance;
+    private AccountValuationDto? _balanceValuation;
     private BalanceCheckpointDto? _balanceEditTarget;
     private BalanceCheckpointDto? _balanceDeleteTarget;
 
@@ -294,6 +296,7 @@ else
     {
         _balanceAccount = null;
         _balance = null;
+        _balanceValuation = null;
     }
 
     private async Task LoadBalanceAsync()
@@ -301,9 +304,11 @@ else
         if (_balanceAccount is null) return;
 
         _balance = null;
+        _balanceValuation = null;
         try
         {
             _balance = await Http.GetFromJsonAsync<AccountBalanceDto>($"/api/accounts/{_balanceAccount.Id}/balances");
+            _balanceValuation = await Http.GetFromJsonAsync<AccountValuationDto>($"/api/accounts/{_balanceAccount.Id}/value");
         }
         catch (Exception ex)
         {

@@ -7,16 +7,18 @@ namespace MyAccountingApp.Application.Interfaces;
 /// </summary>
 public interface IAccountValuationService
 {
-    /// <summary>Reads the value of an account at the end of a day.</summary>
+    /// <summary>Reads the value of an account at the end of a day, in its currency and in EUR.</summary>
     /// <param name="accountId">The account.</param>
     /// <param name="asOf">The day.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The valuation, or null when the account does not exist.</returns>
-    AccountValuationDto? Get(Guid accountId, DateTime asOf);
+    Task<AccountValuationDto?> GetAsync(Guid accountId, DateTime asOf, CancellationToken cancellationToken = default);
 
-    /// <summary>Reads the value of a property or a liability today, with the values typed in behind it.</summary>
+    /// <summary>Reads the value of a property, a liability or a crypto account today, with the values typed in behind it.</summary>
     /// <param name="accountId">The account.</param>
     /// <param name="asOf">The day.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
     /// <returns>The values, or null when the account does not exist.</returns>
-    /// <exception cref="ArgumentException">The account is not a property or a liability.</exception>
-    AccountValuesDto? GetValues(Guid accountId, DateTime asOf);
+    /// <exception cref="ArgumentException">The account is not a property, a liability or a crypto account.</exception>
+    Task<AccountValuesDto?> GetValuesAsync(Guid accountId, DateTime asOf, CancellationToken cancellationToken = default);
 }

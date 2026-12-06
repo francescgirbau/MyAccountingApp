@@ -535,6 +535,27 @@ public class CurrencyRateServiceTests
     }
 
     [Fact]
+    public async Task GetConversionAsync_BuildsBtcAndAdaQuotes_WhenConverterReturnsBothPairs()
+    {
+        // Arrange
+        FakeConversionRepository repo = new();
+        CurrencyRateService service = new(
+            repo,
+            new FakeCurrencyConverter(new Dictionary<string, decimal> { { "EURUSD", 1.1m }, { "EURBTC", 0.00002m }, { "EURADA", 1.25m } }),
+            Currencies.EUR,
+            new FakeApiQuotaManager(),
+            new FakePendingWorkQueue());
+
+        // Act
+        Conversion result = await service.GetConversionAsync(new DateTime(2025, 3, 1));
+
+        // Assert: both coins are kept next to the fiat quote and cached with the day.
+        Assert.Equal((1.1m, 0.00002m, 1.25m), (result.Quotes[Currencies.USD], result.Quotes[Currencies.BTC], result.Quotes[Currencies.ADA]));
+        Conversion cached = repo.GetByDate(new DateTime(2025, 3, 1)) !;
+        Assert.Equal(1.25m, cached.Quotes[Currencies.ADA]);
+    }
+
+    [Fact]
     public async Task GetConversionAsync_WithNonEurBase_DerivesQuotesWithoutFetching()
     {
         // Arrange

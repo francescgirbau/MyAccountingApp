@@ -9,9 +9,9 @@ using MyAccountingApp.Domain.Interfaces;
 namespace MyAccountingApp.Core.Http.Currency;
 
 /// <summary>
-/// Provides Bitcoin conversion rates from the CoinGecko API (free tier, no API key).
-/// CoinGecko only covers crypto assets, so this converter is dedicated to BTC while
-/// fiat pairs continue to be served by the fiat provider.
+/// Provides the conversion rates of one cryptocurrency (BTC by default, ADA...) from the CoinGecko API
+/// (free tier, no API key). CoinGecko only covers crypto assets, so there is one converter per coin
+/// while fiat pairs continue to be served by the fiat provider.
 /// </summary>
 public class CoinGeckoCurrencyConverter : ICurrencyConverter
 {
@@ -41,6 +41,7 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
     private readonly HttpClient _httpClient;
     private readonly string _coinId;
     private readonly string _baseUrl;
+    private readonly Currencies _currency;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="CoinGeckoCurrencyConverter"/> class.
@@ -48,7 +49,12 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
     /// <param name="httpClient">Optional HTTP client; a new one is created if not provided.</param>
     /// <param name="coinId">Optional CoinGecko coin identifier (defaults to "bitcoin").</param>
     /// <param name="baseUrl">Optional base URL of the CoinGecko API.</param>
-    public CoinGeckoCurrencyConverter(HttpClient? httpClient = null, string coinId = DefaultCoinId, string baseUrl = DefaultBaseUrl)
+    /// <param name="currency">The currency the coin is quoted as (defaults to BTC); its quote is <c>{source}{currency}</c>.</param>
+    public CoinGeckoCurrencyConverter(
+        HttpClient? httpClient = null,
+        string coinId = DefaultCoinId,
+        string baseUrl = DefaultBaseUrl,
+        Currencies currency = Currencies.BTC)
     {
         this._httpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         if (this._httpClient.DefaultRequestHeaders.UserAgent.Count == 0)
@@ -58,6 +64,7 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
 
         this._coinId = coinId;
         this._baseUrl = baseUrl;
+        this._currency = currency;
     }
 
     /// <inheritdoc/>
@@ -78,7 +85,7 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
 
         return new Dictionary<string, decimal>(StringComparer.Ordinal)
         {
-            [$"{source}BTC"] = 1m / priceInSource,
+            [$"{source}{this._currency}"] = 1m / priceInSource,
         };
     }
 
@@ -95,7 +102,7 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
             throw new ArgumentException("The end date must be greater than or equal to the start date.", nameof(end));
         }
 
-        if (targets != null && !targets.Contains(Currencies.BTC))
+        if (targets != null && !targets.Contains(this._currency))
         {
             return new Dictionary<DateOnly, Dictionary<string, decimal>>();
         }
@@ -128,7 +135,7 @@ public class CoinGeckoCurrencyConverter : ICurrencyConverter
 
             result[group.Key] = new Dictionary<string, decimal>(StringComparer.Ordinal)
             {
-                [$"{source}BTC"] = 1m / priceInSource,
+                [$"{source}{this._currency}"] = 1m / priceInSource,
             };
         }
 

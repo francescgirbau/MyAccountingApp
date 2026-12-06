@@ -33,7 +33,7 @@ Everything below serves that rule.
 | `balances.json` | `JsonBalanceRepository` | Balance checkpoints (PAT-2): a plain list of `{ Id, AccountId, Date, Amount, Currency, Origin, SourceRef?, Note? }`, `Origin` as text (`Csv` / `Manual`). Absent until the first checkpoint is saved. Checkpoints are facts; the calculated balance is derived and never stored. Since PAT-3 the same file also holds the values of `Property` and `Liability` accounts (`Origin = Manual`, `Note` = "WOZ 2026"…, as the document reads, without the ownership percent); the value on a day is the last one up to it and is derived, never stored. A liability linked to a loan stores no value: the outstanding capital is derived from `loans.json` and `loan-movements.json`. A `Csv` checkpoint is identified by account + currency + day, so reading the same file again stores nothing new |
 | `loans.json` | `JsonLoanRepository` | |
 | `loan-movements.json` | `JsonLoanMovementRepository` | |
-| `conversions.json` | `CompositeConversionRepository` | FX quote cache, rebuildable |
+| `conversions.json` | `CompositeConversionRepository` | FX quote cache, rebuildable. PAT-4 adds the `ADA` quote next to `BTC` (new `Currencies` member, additive: older days simply have none, and `POST /api/conversions/sync` over a range fills it in) |
 | `pending_conversions.json` | `JsonPendingWorkRepository` | Offline/retry queue |
 | `api_quota.json` | `JsonApiQuotaRepository` | Provider quota counter |
 | `market_quotes.json` | `JsonMarketQuoteRepository` | Daily market prices (lazy cache: one per symbol+day, auditable, rebuilt on fetch) |

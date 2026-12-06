@@ -192,7 +192,8 @@ public sealed class BalanceServiceTests : IDisposable
     [Theory]
     [InlineData(AccountKind.Property)]
     [InlineData(AccountKind.Liability)]
-    public void CreateCheckpoint_KeepsAManualValue_ForAPropertyOrALiability(AccountKind kind)
+    [InlineData(AccountKind.Crypto)]
+    public void CreateCheckpoint_KeepsAManualValue_ForAPropertyALiabilityOrACryptoAccount(AccountKind kind)
     {
         Account account = this.AddAccount(kind);
 
@@ -204,7 +205,7 @@ public sealed class BalanceServiceTests : IDisposable
 
     [Theory]
     [InlineData(AccountKind.Funds)]
-    [InlineData(AccountKind.Crypto)]
+    [InlineData(AccountKind.Brokerage)]
     public void CreateCheckpoint_Throws_ForTheKindsThatHaveNoValuesYet(AccountKind kind)
     {
         Account account = this.AddAccount(kind);
@@ -223,6 +224,18 @@ public sealed class BalanceServiceTests : IDisposable
 
         // A cash account still keeps balances in any currency.
         this.Created(this._abn.Id, Request(new DateTime(2026, 1, 1), 1m, "USD"));
+    }
+
+    [Fact]
+    public void CreateCheckpoint_ForACryptoAccount_KeepsTheQuantityOfCoinsInTheCoinOfTheAccount()
+    {
+        Account ledger = this.AddAccount(AccountKind.Crypto, currency: "BTC");
+
+        BalanceCheckpointDto created = this.Created(ledger.Id, Request(new DateTime(2026, 1, 1), 0.12345678m, "BTC", "Ledger"));
+
+        Assert.Equal((0.12345678m, "BTC", "Manual"), (created.Amount, created.Currency, created.Origin));
+        Assert.Throws<ArgumentException>(() => this.Service.CreateCheckpoint(ledger.Id, Request(new DateTime(2026, 2, 1), 1m, "EUR")));
+        Assert.Single(this._balances.GetAll());
     }
 
     [Fact]

@@ -203,8 +203,9 @@ public sealed class BalanceService : IBalanceService
     public void EnsureReadable() => _ = this._balances.GetAll();
 
     /// <summary>
-    /// Cash accounts keep balances in any currency. A property or a liability keeps values typed in, in its own
-    /// currency, unless it follows a loan, whose capital is read from the loans module. Other kinds keep none yet.
+    /// Cash accounts keep balances in any currency. A property, a liability or a crypto account keeps values typed in
+    /// (a crypto account, the quantity of coins), in its own currency, unless it follows a loan, whose capital is read
+    /// from the loans module. Other kinds keep none yet.
     /// </summary>
     private static void RequireKeepsEntries(Account account, SaveBalanceCheckpointRequest request)
     {
@@ -214,6 +215,7 @@ public sealed class BalanceService : IBalanceService
                 return;
             case AccountKind.Property:
             case AccountKind.Liability:
+            case AccountKind.Crypto:
                 if (account.LoanId.HasValue)
                 {
                     throw new ArgumentException("This liability follows a loan: its value is the outstanding capital of the loan, not a value typed in.", nameof(account));
@@ -226,7 +228,7 @@ public sealed class BalanceService : IBalanceService
 
                 return;
             default:
-                throw new ArgumentException("Balances are only kept for cash accounts, properties and liabilities.", nameof(account));
+                throw new ArgumentException("Balances are only kept for cash accounts, properties, liabilities and crypto accounts.", nameof(account));
         }
     }
 
