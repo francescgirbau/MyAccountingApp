@@ -184,6 +184,90 @@ public class LoanQueryTests
         Assert.Null(query.GetById(Guid.NewGuid()));
     }
 
+    private static LoanQuery QueryWithRepayments(Guid loanId, decimal principal = 1000m, LoanDirection direction = LoanDirection.Borrowed)
+    {
+        FakeLoanRepository loanRepo = new();
+        loanRepo.Add(CreateLoan(loanId, principal, direction));
+        FakeLoanMovementRepository movementRepo = new();
+
+        // The loan starts on 2025-03-01. Disbursements and interest never reduce what is outstanding.
+        movementRepo.Add(CreateMovement(loanId, 1000, new DateTime(2025, 3, 1), LoanMovementType.Disbursement));
+        movementRepo.Add(CreateMovement(loanId, 200, new DateTime(2025, 4, 1), LoanMovementType.Repayment));
+        movementRepo.Add(CreateMovement(loanId, 50, new DateTime(2025, 4, 1), LoanMovementType.Interest));
+        movementRepo.Add(CreateMovement(loanId, 150, new DateTime(2025, 5, 1), LoanMovementType.Repayment));
+        return new LoanQuery(loanRepo, movementRepo);
+    }
+
+    [Theory]
+    [InlineData("2025-03-01", 1000, "2025-03-01")]
+    [InlineData("2025-03-31", 1000, "2025-03-01")]
+    [InlineData("2025-04-01", 800, "2025-04-01")]
+    [InlineData("2025-04-30", 800, "2025-04-01")]
+    [InlineData("2025-05-01", 650, "2025-05-01")]
+    [InlineData("2030-01-01", 650, "2025-05-01")]
+    public void GetOutstanding_IsThePrincipalMinusTheRepaymentsUpToTheDay(string day, int expected, string asOf)
+    {
+        Guid loanId = Guid.NewGuid();
+
+        LoanOutstandingDto? outstanding = QueryWithRepayments(loanId).GetOutstanding(loanId, DateTime.Parse(day, System.Globalization.CultureInfo.InvariantCulture));
+
+        Assert.NotNull(outstanding);
+        Assert.Equal(expected, outstanding!.Outstanding);
+        Assert.Equal(DateTime.Parse(asOf, System.Globalization.CultureInfo.InvariantCulture), outstanding.AsOf);
+        Assert.Equal("EUR", outstanding.Currency);
+        Assert.Equal("Borrowed", outstanding.Direction);
+        Assert.Equal(loanId, outstanding.LoanId);
+    }
+
+    [Fact]
+    public void GetOutstanding_IgnoresTheTimeOfTheDay()
+    {
+        Guid loanId = Guid.NewGuid();
+
+        LoanOutstandingDto? outstanding = QueryWithRepayments(loanId).GetOutstanding(loanId, new DateTime(2025, 4, 1, 0, 0, 0));
+        LoanOutstandingDto? late = QueryWithRepayments(loanId).GetOutstanding(loanId, new DateTime(2025, 4, 1, 23, 59, 0));
+
+        Assert.Equal(800m, outstanding?.Outstanding);
+        Assert.Equal(outstanding, late);
+    }
+
+    [Fact]
+    public void GetOutstanding_IsNull_BeforeTheLoanStarted_OrWhenItDoesNotExist()
+    {
+        Guid loanId = Guid.NewGuid();
+        LoanQuery query = QueryWithRepayments(loanId);
+
+        Assert.Null(query.GetOutstanding(loanId, new DateTime(2025, 2, 28)));
+        Assert.Null(query.GetOutstanding(Guid.NewGuid(), new DateTime(2025, 6, 1)));
+    }
+
+    [Fact]
+    public void GetOutstanding_AgreesWithTheSummaryToday_AndIsNotRounded()
+    {
+        FakeLoanRepository loanRepo = new();
+        Guid loanId = Guid.NewGuid();
+        loanRepo.Add(CreateLoan(loanId, principal: 1000.005m));
+        FakeLoanMovementRepository movementRepo = new();
+        movementRepo.Add(CreateMovement(loanId, 0.001m, new DateTime(2025, 4, 1), LoanMovementType.Repayment));
+        LoanQuery query = new(loanRepo, movementRepo);
+
+        LoanOutstandingDto? outstanding = query.GetOutstanding(loanId, new DateTime(2025, 12, 31));
+
+        Assert.Equal(1000.004m, outstanding?.Outstanding);
+        Assert.Equal(Math.Round(1000.004m, 2), query.GetById(loanId)?.Outstanding);
+    }
+
+    [Fact]
+    public void GetOutstanding_GoesNegative_WhenOverpaid_AndTellsTheDirection()
+    {
+        Guid loanId = Guid.NewGuid();
+
+        LoanOutstandingDto? outstanding = QueryWithRepayments(loanId, principal: 300m, LoanDirection.Lent).GetOutstanding(loanId, new DateTime(2025, 6, 1));
+
+        Assert.Equal(-50m, outstanding?.Outstanding);
+        Assert.Equal("Lent", outstanding?.Direction);
+    }
+
     private static Loan CreateLoan(Guid id, decimal principal, LoanDirection direction = LoanDirection.Borrowed) =>
         new(id, "Berta", direction, new Money(principal, "EUR"), new DateTime(2025, 3, 1));
 

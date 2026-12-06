@@ -9,4 +9,5 @@ public record AccountDto(
     decimal OwnershipPercent,
     DateTime? OpenedOn,
     DateTime? ClosedOn,
-    string? Notes);
+    string? Notes,
+    Guid? LoanId = null);

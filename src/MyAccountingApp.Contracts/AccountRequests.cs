@@ -9,7 +9,8 @@ public sealed record SaveAccountRequest(
     decimal OwnershipPercent = 100m,
     DateTime? OpenedOn = null,
     DateTime? ClosedOn = null,
-    string? Notes = null);
+    string? Notes = null,
+    Guid? LoanId = null);
 
 /// <summary>A rule assigning every row whose source matches the pattern to an account.</summary>
 public sealed record SaveSourceRuleRequest(

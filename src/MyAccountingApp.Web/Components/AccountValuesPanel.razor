@@ -1,0 +1,91 @@
+<MudPaper Class="pa-4 mt-6" Outlined="true">
+    <div class="d-flex align-center mb-2">
+        <MudText Typo="Typo.h5">Values — @Account.Name</MudText>
+        <MudSpacer />
+        @if (Values is not null && Values.LoanId is null)
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                       OnClick="@(() => OnAdd.InvokeAsync())">
+                Add value
+            </MudButton>
+        }
+        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="Close values"
+                       OnClick="@(() => OnClose.InvokeAsync())" />
+    </div>
+
+    @if (Values is null)
+    {
+        <MudProgressLinear Indeterminate="true" />
+    }
+    else
+    {
+        @if (Values.Valuation.Value is decimal value)
+        {
+            <MudSimpleTable Dense="true" Outlined="true" Class="mb-4">
+                <thead>
+                    <tr><th>Current value</th><th>Your share (@Account.OwnershipPercent.ToString("0.##")%)</th><th>Data of</th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>@value.ToString("N2") @Values.Valuation.Currency</td>
+                        <td>@Values.Valuation.OwnShare!.Value.ToString("N2") @Values.Valuation.Currency</td>
+                        <td>@Values.Valuation.AsOf!.Value.ToString("yyyy-MM-dd")</td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+        }
+
+        @if (Values.LoanId is Guid)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                This liability follows the loan <strong>@(Values.LoanName ?? "(deleted loan)")</strong> of the Loans page: its value is the capital still
+                outstanding on each day, so there is nothing to type in here.
+                @if (Values.Valuation.Value is null)
+                {
+                    <span> The loan has no outstanding capital to show today (it does not exist or has a different currency).</span>
+                }
+            </MudAlert>
+        }
+        else if (Values.Entries.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">
+                No values yet. Add the figure of the document exactly as it reads (for example the WOZ value, or the outstanding capital of the
+                jaaroverzicht), with the day it holds from. The ownership percent is applied for you.
+            </MudAlert>
+        }
+        else
+        {
+            <MudText Typo="Typo.subtitle1" Class="mb-1">Values</MudText>
+            <MudTable Items="@Values.Entries" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true">
+                <HeaderContent>
+                    <MudTh>Holds from</MudTh>
+                    <MudTh>Value</MudTh>
+                    <MudTh>Your share</MudTh>
+                    <MudTh>Note</MudTh>
+                    <MudTh>Actions</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd DataLabel="Holds from">@context.Date.ToString("yyyy-MM-dd")</MudTd>
+                    <MudTd DataLabel="Value">@context.Amount.ToString("N2") @context.Currency</MudTd>
+                    <MudTd DataLabel="Your share">@((context.Amount * Account.OwnershipPercent / 100m).ToString("N2")) @context.Currency</MudTd>
+                    <MudTd DataLabel="Note">@(context.Note ?? "—")</MudTd>
+                    <MudTd DataLabel="Actions">
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small" aria-label="Edit value"
+                                       OnClick="@(() => OnEdit.InvokeAsync(context))" />
+                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete value"
+                                       OnClick="@(() => OnDelete.InvokeAsync(context))" />
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        }
+    }
+</MudPaper>
+
+@code {
+    [Parameter, EditorRequired] public AccountDto Account { get; set; } = default!;
+    [Parameter] public AccountValuesDto? Values { get; set; }
+    [Parameter] public EventCallback OnAdd { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<AccountValueEntryDto> OnEdit { get; set; }
+    [Parameter] public EventCallback<AccountValueEntryDto> OnDelete { get; set; }
+}

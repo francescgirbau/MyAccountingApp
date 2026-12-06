@@ -19,6 +19,7 @@ public class Account
     /// <param name="openedOn">The day it was opened, or null.</param>
     /// <param name="closedOn">The day it was closed, or null while it is open.</param>
     /// <param name="notes">Free notes, or null.</param>
+    /// <param name="loanId">The loan of the loans module a <see cref="AccountKind.Liability"/> follows, or null.</param>
     public Account(
         Guid id,
         string name,
@@ -28,13 +29,14 @@ public class Account
         decimal ownershipPercent = 100m,
         DateTime? openedOn = null,
         DateTime? closedOn = null,
-        string? notes = null)
+        string? notes = null,
+        Guid? loanId = null)
     {
         this.Id = id;
         this.Name = string.Empty;
         this.Currency = string.Empty;
         this.OwnershipPercent = ownershipPercent;
-        this.Apply(name, institution, kind, currency, ownershipPercent, openedOn, closedOn, notes);
+        this.Apply(name, institution, kind, currency, ownershipPercent, openedOn, closedOn, notes, loanId);
     }
 
     /// <summary>
@@ -83,6 +85,12 @@ public class Account
     public string? Notes { get; private set; }
 
     /// <summary>
+    /// Gets the loan of the loans module this account follows, or null. Only a liability can follow one: its
+    /// value is then the outstanding capital of the loan, not a value typed in by hand.
+    /// </summary>
+    public Guid? LoanId { get; private set; }
+
+    /// <summary>
     /// Replaces every editable field. The identifier never changes.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -93,6 +101,7 @@ public class Account
     /// <param name="openedOn">The day it was opened, or null.</param>
     /// <param name="closedOn">The day it was closed, or null.</param>
     /// <param name="notes">Free notes, or null.</param>
+    /// <param name="loanId">The loan the account follows, or null.</param>
     public void Update(
         string name,
         string? institution,
@@ -101,9 +110,10 @@ public class Account
         decimal ownershipPercent,
         DateTime? openedOn,
         DateTime? closedOn,
-        string? notes)
+        string? notes,
+        Guid? loanId = null)
     {
-        this.Apply(name, institution, kind, currency, ownershipPercent, openedOn, closedOn, notes);
+        this.Apply(name, institution, kind, currency, ownershipPercent, openedOn, closedOn, notes, loanId);
     }
 
     private static string? NullIfBlank(string? text) =>
@@ -117,7 +127,8 @@ public class Account
         decimal ownershipPercent,
         DateTime? openedOn,
         DateTime? closedOn,
-        string? notes)
+        string? notes,
+        Guid? loanId)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -139,6 +150,11 @@ public class Account
             throw new ArgumentException("The ownership percent must be above 0 and at most 100.", nameof(ownershipPercent));
         }
 
+        if (loanId.HasValue && (kind != AccountKind.Liability || loanId.Value == Guid.Empty))
+        {
+            throw new ArgumentException("Only a liability can follow a loan.", nameof(loanId));
+        }
+
         DateTime? opened = openedOn?.Date;
         DateTime? closed = closedOn?.Date;
         if (opened.HasValue && closed.HasValue && closed.Value < opened.Value)
@@ -154,5 +170,6 @@ public class Account
         this.OpenedOn = opened;
         this.ClosedOn = closed;
         this.Notes = NullIfBlank(notes);
+        this.LoanId = loanId;
     }
 }
