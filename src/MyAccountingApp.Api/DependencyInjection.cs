@@ -116,17 +116,20 @@ public static class DependencyInjection
                 fiatProvider = new CurrencyConverter(currencyApiKey, httpClientFactory.CreateClient("ExchangeRateHost"), currencyOptions.ExcludeCurrencies);
             }
 
-            if (currencyOptions.EnableCrypto && !currencyOptions.ExcludeCurrencies.Contains("BTC", StringComparer.OrdinalIgnoreCase))
+            // One CoinGecko converter per cryptocurrency (BTC, ADA...), each quoting its own coin.
+            Dictionary<Currencies, ICurrencyConverter> cryptoProviders = new();
+            foreach (KeyValuePair<Currencies, string> coin in currencyOptions.ResolveCoinGeckoCoins())
             {
-                ICurrencyConverter cryptoProvider = new CoinGeckoCurrencyConverter(
+                cryptoProviders[coin.Key] = new CoinGeckoCurrencyConverter(
                     httpClientFactory.CreateClient("CoinGecko"),
-                    currencyOptions.CoinGeckoCoinId,
-                    currencyOptions.CoinGeckoBaseUrl);
+                    coin.Value,
+                    currencyOptions.CoinGeckoBaseUrl,
+                    coin.Key);
+            }
 
-                return new CompositeCurrencyConverter(
-                    fiatProvider,
-                    new Dictionary<Currencies, ICurrencyConverter> { [Currencies.BTC] = cryptoProvider },
-                    currencyOptions.ExcludeCurrencies);
+            if (cryptoProviders.Count > 0)
+            {
+                return new CompositeCurrencyConverter(fiatProvider, cryptoProviders, currencyOptions.ExcludeCurrencies);
             }
 
             return fiatProvider;

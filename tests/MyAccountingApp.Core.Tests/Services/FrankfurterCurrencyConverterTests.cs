@@ -95,6 +95,7 @@ public class FrankfurterCurrencyConverterTests
         // Assert
         Assert.NotNull(handler.LastUrl);
         Assert.DoesNotContain("BTC", handler.LastUrl);
+        Assert.DoesNotContain("ADA", handler.LastUrl);
         Assert.DoesNotContain("ARS", handler.LastUrl);
         Assert.Contains("USD", handler.LastUrl);
     }
@@ -119,6 +120,7 @@ public class FrankfurterCurrencyConverterTests
         string[] quoteCodes = handler.LastUrl.Split("quotes=")[1].Split(',');
         Assert.DoesNotContain("EUR", quoteCodes);
         Assert.DoesNotContain("BTC", quoteCodes);
+        Assert.DoesNotContain("ADA", quoteCodes);
     }
 
     [Fact]

@@ -100,4 +100,7 @@ public enum Currencies
 
     /// <summary>Icelandic Króna.</summary>
     ISK = 31,
+
+    /// <summary>Cardano (cryptocurrency).</summary>
+    ADA = 32,
 }

@@ -111,6 +111,102 @@ public class CompositeCurrencyConverterTests
         Assert.Equal(1, dedicatedProvider.FetchRangeCalls);
     }
 
+    [Fact]
+    public async Task FetchAllRatesAsync_MergesOneDedicatedProviderPerCrypto_EachWithItsOwnQuote()
+    {
+        // Arrange
+        CoinConverter btc = new("EURBTC", 0.00002m);
+        CoinConverter ada = new("EURADA", 1.25m);
+        CompositeCurrencyConverter composite = new(
+            new FakeCurrencyConverter(),
+            new Dictionary<Currencies, ICurrencyConverter> { [Currencies.BTC] = btc, [Currencies.ADA] = ada });
+
+        // Act
+        Dictionary<string, decimal> result = await composite.FetchAllRatesAsync(Currencies.EUR, new DateTime(2025, 1, 2));
+
+        // Assert
+        Assert.Equal(1.1m, result["EURUSD"]);
+        Assert.Equal(0.00002m, result["EURBTC"]);
+        Assert.Equal(1.25m, result["EURADA"]);
+    }
+
+    [Fact]
+    public async Task FetchRangeAsync_AsksEachCryptoProviderOnlyForItsOwnCurrency_AndKeepsFiatOffThem()
+    {
+        // Arrange
+        FakeCurrencyConverter fiat = new();
+        CoinConverter btc = new("EURBTC", 0.00002m);
+        CoinConverter ada = new("EURADA", 1.25m);
+        CompositeCurrencyConverter composite = new(
+            fiat,
+            new Dictionary<Currencies, ICurrencyConverter> { [Currencies.BTC] = btc, [Currencies.ADA] = ada });
+
+        // Act
+        IReadOnlyDictionary<DateOnly, Dictionary<string, decimal>> result = await composite.FetchRangeAsync(
+            Currencies.EUR, new DateOnly(2025, 1, 1), new DateOnly(2025, 1, 1));
+
+        // Assert
+        Assert.Equal(new[] { "EURADA", "EURBTC", "EURCAD", "EURUSD" }, result[new DateOnly(2025, 1, 1)].Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(new[] { Currencies.BTC }, btc.RangeTargets);
+        Assert.Equal(new[] { Currencies.ADA }, ada.RangeTargets);
+    }
+
+    [Fact]
+    public async Task FetchAllRatesAsync_SkipsAnExcludedCrypto_AndKeepsTheOther()
+    {
+        // Arrange
+        CoinConverter btc = new("EURBTC", 0.00002m);
+        CoinConverter ada = new("EURADA", 1.25m);
+        CompositeCurrencyConverter composite = new(
+            new FakeCurrencyConverter(),
+            new Dictionary<Currencies, ICurrencyConverter> { [Currencies.BTC] = btc, [Currencies.ADA] = ada },
+            new[] { "ADA" });
+
+        // Act
+        Dictionary<string, decimal> result = await composite.FetchAllRatesAsync(Currencies.EUR, new DateTime(2025, 1, 2));
+
+        // Assert
+        Assert.True(result.ContainsKey("EURBTC"));
+        Assert.False(result.ContainsKey("EURADA"));
+    }
+
+    private sealed class CoinConverter : ICurrencyConverter
+    {
+        private readonly string _pair;
+        private readonly decimal _rate;
+
+        public CoinConverter(string pair, decimal rate)
+        {
+            this._pair = pair;
+            this._rate = rate;
+        }
+
+        /// <summary>
+        /// Gets the targets of the last range request.
+        /// </summary>
+        public IReadOnlyCollection<Currencies>? RangeTargets { get; private set; }
+
+        public Task<Dictionary<string, decimal>> FetchAllRatesAsync(Currencies source, DateTime date) =>
+            Task.FromResult(new Dictionary<string, decimal> { { this._pair, this._rate } });
+
+        public Task<IReadOnlyDictionary<DateOnly, Dictionary<string, decimal>>> FetchRangeAsync(
+            Currencies source,
+            DateOnly start,
+            DateOnly end,
+            IReadOnlyCollection<Currencies>? targets = null,
+            CancellationToken cancellationToken = default)
+        {
+            this.RangeTargets = targets;
+            Dictionary<DateOnly, Dictionary<string, decimal>> result = new();
+            for (DateOnly day = start; day <= end; day = day.AddDays(1))
+            {
+                result[day] = new Dictionary<string, decimal> { { this._pair, this._rate } };
+            }
+
+            return Task.FromResult<IReadOnlyDictionary<DateOnly, Dictionary<string, decimal>>>(result);
+        }
+    }
+
     private sealed class BtcOnlyCurrencyConverter : ICurrencyConverter
     {
         /// <summary>
