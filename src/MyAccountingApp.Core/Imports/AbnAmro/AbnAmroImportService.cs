@@ -127,7 +127,7 @@ public class AbnAmroImportService : IBrokerImportService
     {
         if (TransferKeywords.Any(k => descUpper.Contains(k)))
         {
-            return (TransactionCategory.TRANSFER, false);
+            return (BankCsvImportService.TransferCategory(amount), false);
         }
 
         if (IncomeKeywords.Any(k => descUpper.Contains(k)))
@@ -147,12 +147,12 @@ public class AbnAmroImportService : IBrokerImportService
 
         if (descUpper.Contains("SEPA OVERBOEKING"))
         {
-            return (TransactionCategory.TRANSFER, false);
+            return (BankCsvImportService.TransferCategory(amount), false);
         }
 
         if (descUpper.Contains("FRANCESC GIRBAU LLISTUELLA") || descUpper.Contains("F GIRBAU"))
         {
-            return (TransactionCategory.TRANSFER, false);
+            return (BankCsvImportService.TransferCategory(amount), false);
         }
 
         if (descUpper.Contains("INCASSO"))

@@ -27,9 +27,21 @@ public class BankCsvImportService : IBrokerImportService
         return TransferKeywords.Any(k => upper.Contains(k));
     }
 
-    internal static TransactionCategory DetectTransfer(string description, TransactionCategory baseCategory)
+    /// <summary>
+    /// Decides the category of a movement between own accounts. The direction comes from the sign of the amount
+    /// in the original file, never from the words of the description: money leaving is <c>TRANSFER</c>,
+    /// money arriving is <c>DEPOSIT</c>.
+    /// </summary>
+    /// <param name="amount">The amount as it is written in the file, with its sign.</param>
+    /// <returns><c>TRANSFER</c> when the amount is negative, <c>DEPOSIT</c> otherwise.</returns>
+    internal static TransactionCategory TransferCategory(decimal amount)
     {
-        return IsTransfer(description) ? TransactionCategory.TRANSFER : baseCategory;
+        return amount < 0 ? TransactionCategory.TRANSFER : TransactionCategory.DEPOSIT;
+    }
+
+    internal static TransactionCategory DetectTransfer(string description, decimal amount, TransactionCategory baseCategory)
+    {
+        return IsTransfer(description) ? TransferCategory(amount) : baseCategory;
     }
 
     public static List<string> ParseCsvLine(string line, char separator = ',')
@@ -99,7 +111,7 @@ public class BankCsvImportService : IBrokerImportService
                     ? TransactionCategory.INCOME
                     : TransactionCategory.EXPENSE;
 
-                category = BankCsvImportService.DetectTransfer(description, category);
+                category = BankCsvImportService.DetectTransfer(description, amount, category);
 
                 Money money = new Money(Math.Abs(amount), currency);
                 Transaction transaction = new Transaction(date, description, money, category);

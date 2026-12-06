@@ -57,7 +57,7 @@ public class MyInvestorAccountImportService : IBrokerImportService
                     ? TransactionCategory.INCOME
                     : TransactionCategory.EXPENSE;
 
-                category = BankCsvImportService.DetectTransfer(concepto, category);
+                category = BankCsvImportService.DetectTransfer(concepto, amount, category);
 
                 Money money = new Money(Math.Abs(amount), currency);
                 Transaction transaction = new Transaction(date, concepto, money, category);

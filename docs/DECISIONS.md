@@ -5,6 +5,8 @@ Només el PO hi afegeix o en canvia entrades (via ticket). La més nova primer.
 
 | Data | Decisió | Motiu |
 |---|---|---|
+| 2026-12-06 | `TRANSFER` = surt del compte; `DEPOSIT` = entra al compte. El sentit el decideix el signe de l'import al fitxer original, mai les paraules de la descripció. | L'import es desa sense signe; les transferències rebudes es comptaven com a sortides. |
+| 2026-12-06 | Primer es millora l'app amb les dades actuals; la recàrrega de zero a `data-v2/` amb contrast contra `data/` es fa al final (REF-1, aparcat). | Resultats visibles abans i una sola recàrrega amb l'app madura. |
 | 2026-12-06 | Comptes actuals: ABN AMRO, Revolut individual, MyInvestor (compte i fons), SelfBank (compte i Sigma), Cobas, IBKR, Degiro, Trade Republic, Ledger (BTC), Yoroi (ADA), Coinbase, pis (50%), hipoteca (50%), préstec del pare. Caixa d'Enginyers es va tancar el 2023. | Llista confirmada per Francesc. |
 | 2026-12-06 | El compte compartit de Revolut amb la Berta no forma part del patrimoni: l'enviament mensual des d'ABN AMRO és despesa de vida. | El compte es buida cada mes; el sobrant amortitza la hipoteca. |
 | 2026-12-06 | Pis: valor WOZ; hipoteca: capital pendent del jaaroverzicht. Tots dos al 50% i actualitzats a mà a principi de cada any. | Fonts oficials, una actualització anual. |

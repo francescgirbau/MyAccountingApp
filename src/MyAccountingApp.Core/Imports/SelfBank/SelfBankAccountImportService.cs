@@ -77,22 +77,13 @@ public class SelfBankAccountImportService : IBrokerImportService
     {
         string m = movimiento.ToUpperInvariant();
 
-        // Outgoing transfers to broker (Cobas, Francesc, etc.)
-        if (TransferOutKeywords.Any(k => m.Contains(k)))
+        // Moves between own accounts (transfers to Cobas or Francesc, received transfers, term deposits).
+        // The words say it is a move; the sign of the amount says whether it leaves (TRANSFER) or arrives (DEPOSIT).
+        if (TransferOutKeywords.Any(k => m.Contains(k))
+            || DepositInKeywords.Any(k => m.Contains(k))
+            || TermDepositKeywords.Any(k => m.Contains(k)))
         {
-            return TransactionCategory.TRANSFER;
-        }
-
-        // Incoming transfers are deposits (money entering the account)
-        if (DepositInKeywords.Any(k => m.Contains(k)))
-        {
-            return TransactionCategory.DEPOSIT;
-        }
-
-        // Term deposits (internal moves)
-        if (TermDepositKeywords.Any(k => m.Contains(k)))
-        {
-            return TransactionCategory.TRANSFER;
+            return BankCsvImportService.TransferCategory(amount);
         }
 
         // Interest income

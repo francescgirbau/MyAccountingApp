@@ -1,6 +1,8 @@
 using MyAccountingApp.Application.Services;
 using MyAccountingApp.Contracts;
+using MyAccountingApp.Core.Imports.AbnAmro;
 using MyAccountingApp.Core.Imports.Common;
+using MyAccountingApp.Core.Imports.Revolut;
 using MyAccountingApp.Core.Persistence;
 using MyAccountingApp.Domain.Entities;
 using MyAccountingApp.Domain.Enums;
@@ -436,6 +438,62 @@ public sealed class BalanceServiceTests : IDisposable
         File.WriteAllText(other, "Fecha,Hora,Producto\n1,2,3");
 
         Assert.Null(await this.Service.ImportFileAsync(other, "other.csv", dryRun: false));
+    }
+
+    [Fact]
+    public async Task CalculatedBalance_MatchesTheReal_ForAnAbnFileWithAnIncomingAndAnOutgoingTransfer()
+    {
+        // The direction of a transfer comes from the sign in the file: -300 to Revolut leaves, +200 from Revolut arrives.
+        // 950.00 (end of 01-02) - 300 + 200 = 850.00, the balance the bank reports at the end of 01-03.
+        string file = this.WriteAbn(
+            "ABN_2025.csv",
+            "NL00FICT0123456789,EUR,20250102,20250102,1000.00,950.00,-50.00,Shop",
+            "NL00FICT0123456789,EUR,20250103,20250103,950.00,650.00,-300.00,\"/TRTP/SEPA OVERBOEKING/IBAN/NL00ABNA0000000000/BIC/ABNANL2A/NAME/Revolut/EREF/OUT\"",
+            "NL00FICT0123456789,EUR,20250103,20250103,650.00,850.00,200.00,\"/TRTP/SEPA OVERBOEKING/IBAN/NL00ABNA0000000000/BIC/ABNANL2A/NAME/Revolut/EREF/IN\"");
+        (IEnumerable<Transaction> parsed, _, _) = await new AbnAmroImportService().ParseAllAsync(file);
+        List<Transaction> transactions = parsed.ToList();
+        foreach (Transaction transaction in transactions)
+        {
+            transaction.SetSource("ABN_2025.csv");
+            this._transactions.AddOrUpdate(transaction);
+        }
+
+        await this.Imported(file, "ABN_2025.csv", dryRun: false);
+
+        Assert.Equal(
+            new[] { TransactionCategory.EXPENSE, TransactionCategory.TRANSFER, TransactionCategory.DEPOSIT },
+            transactions.Select(t => t.Category));
+        List<BalanceCheckpointDto> checkpoints = this.BalanceOf(this._abn.Id, new DateTime(2025, 1, 31)).Checkpoints;
+        Assert.Equal(new[] { 950.00m, 850.00m }, checkpoints.Select(c => c.Amount));
+        Assert.Equal(new[] { 950.00m, 850.00m }, checkpoints.Select(c => c.CalculatedAmount));
+        Assert.All(checkpoints, c => Assert.True(c.Matches));
+        Assert.Empty(this.Service.GetMismatchWarnings());
+    }
+
+    [Fact]
+    public async Task CalculatedBalance_MatchesTheReal_ForARevolutFileWithAnIncomingAndAnOutgoingTransfer()
+    {
+        string path = Path.Combine(this._directory, "Account (1).csv");
+        string[] lines =
+        {
+            "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
+            "DEPOSIT,Current,2025-03-10 08:00:00,2025-03-10 08:01:00,Top up,100.00,0.00,EUR,COMPLETED,100.00",
+            "TRANSFER,Current,2025-03-11 08:00:00,2025-03-11 08:01:00,To Francesc,-30.00,0.00,EUR,COMPLETED,70.00",
+            "TRANSFER,Current,2025-03-11 09:00:00,2025-03-11 09:01:00,From Francesc,10.00,0.00,EUR,COMPLETED,80.00",
+        };
+        File.WriteAllLines(path, lines);
+        (IEnumerable<Transaction> parsed, _, _) = await new RevolutImportService().ParseAllAsync(path);
+        foreach (Transaction transaction in parsed)
+        {
+            transaction.SetSource("Account (1).csv");
+            this._transactions.AddOrUpdate(transaction);
+        }
+
+        await this.Imported(path, "Account (1).csv", dryRun: false);
+
+        List<BalanceCheckpointDto> checkpoints = this.BalanceOf(this._revolut.Id, new DateTime(2025, 3, 31)).Checkpoints;
+        Assert.Equal(new[] { 100.00m, 80.00m }, checkpoints.Select(c => c.Amount));
+        Assert.All(checkpoints, c => Assert.True(c.Matches));
     }
 
     [Fact]

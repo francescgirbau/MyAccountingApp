@@ -112,7 +112,8 @@ public class AssetTransactionCsvImportServiceTests
     public async Task ParseAllAsync_DetectsTransferByKeyword()
     {
         string csv = "Data,Descripcio,Ticker,Import,Moneda,Source\n" +
-                     "2023-04-01,Traspaso a FRANCESC,ES0123456789,-5000,EUR,MYINVESTOR";
+                     "2023-04-01,Traspaso a FRANCESC,ES0123456789,-5000,EUR,MYINVESTOR\n" +
+                     "2023-04-02,Traspaso de FRANCESC,ES0123456789,5000,EUR,MYINVESTOR";
 
         string file = Path.GetTempFileName();
         try
@@ -122,8 +123,10 @@ public class AssetTransactionCsvImportServiceTests
             AssetTransactionCsvImportService service = new();
             var (_, assetTransactions, _) = await service.ParseAllAsync(file);
 
-            var atx = Assert.Single(assetTransactions);
-            Assert.Equal(Domain.Enums.TransactionCategory.TRANSFER, atx.Transaction.Category);
+            var list = assetTransactions.ToList();
+            Assert.Equal(2, list.Count);
+            Assert.Equal(Domain.Enums.TransactionCategory.TRANSFER, list[0].Transaction.Category);
+            Assert.Equal(Domain.Enums.TransactionCategory.DEPOSIT, list[1].Transaction.Category);
         }
         finally
         {

@@ -10,13 +10,21 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 - **Com s'hauria de fer**: ticket propi. Casar per **multiconjunt**: per cada empremta (data, import, moneda, descripció) comptar quantes files idèntiques hi ha al fitxer i quantes n'hi ha ja desades amb el mateix `Source`, i afegir només la diferència. Una simple deduplicació per empremta perdria compres idèntiques legítimes del mateix dia (dos cafès al mateix lloc). Cal decidir què passa amb files editades a mà i amb fitxers que es solapen (`Source` diferent).
 - **Gravetat**: alta per al càlcul de saldos si Francesc reimporta fitxers; mitjana en general.
 
-## El saldo calculat de les transferències d'ABN AMRO pot sortir amb el signe canviat
+## Transferències ja importades amb el sentit equivocat (fins a la recàrrega final)
 
-- **Què**: una transacció guarda l'import sense signe i el sentit surt de la categoria (`TRANSFER` = surt diners, `DEPOSIT` = en entren). L'importador d'ABN AMRO classifica com `TRANSFER` qualsevol fila amb paraules clau (`REVOLUT`, `DEGIRO`, `SEPA OVERBOEKING`, `FRANCESC GIRBAU…`) sense mirar el signe, així que una transferència **rebuda** queda guardada com a sortida. `CashMovement` (PAT-2) la resta, i el saldo calculat no quadra amb el real (`BALANCE_MISMATCH`) pel doble de l'import de cada transferència entrant.
-- **On**: `AbnAmroImportService.ClassifyByDescription` (Core), `CashMovement.Of` (Application).
-- **Com reproduir-lo**: importar un fitxer d'ABN amb una transferència entrant des de Revolut i mirar el panell de saldos del compte.
-- **Com s'hauria de fer**: el PO ha de decidir si el sentit es guarda (p. ex. un camp de signe o `Direction` a les files de tipus `TRANSFER`) o si l'importador emet `DEPOSIT` per a les entrants. Toca dades persistides (MIGRATION.md).
-- **Gravetat**: alta per a ABN AMRO; fins llavors, els avisos `BALANCE_MISMATCH` d'aquest compte poden ser aquest defecte i no un error de dades.
+- **Què**: fins a PAT-2B, els importadors d'ABN AMRO, MyInvestor, SelfBank i Degiro (i el CSV genèric) decidien `TRANSFER`/`DEPOSIT` per les paraules de la descripció i no pel signe de l'import. Una transferència **rebuda** quedava desada com `TRANSFER` (sortida) i `CashMovement` (PAT-2) la resta: el saldo calculat no quadra amb el real (`BALANCE_MISMATCH`) pel doble de l'import. PAT-2B arregla els importadors (regla: `TRANSFER` surt, `DEPOSIT` entra, el signe del fitxer original decideix; vegeu `DECISIONS.md`), però **no toca les dades ja importades** (Constitució 10).
+- **On**: dades existents a `data/*.enc`; el codi ja és correcte (`BankCsvImportService.TransferCategory`).
+- **Com reproduir-lo**: comparar el panell de saldos d'ABN AMRO (o SelfBank, MyInvestor, Degiro) amb el real; la diferència és el doble de l'import de les transferències rebudes.
+- **Com s'hauria de fer**: es corregeix amb la recàrrega final de zero a `data-v2/` amb contrast contra `data/` (REF-1, aparcat; vegeu `DECISIONS.md`). Fins llavors, no reimportar fitxers per «arreglar-ho»: duplicaria files (vegeu l'entrada d'idempotència).
+- **Gravetat**: mitjana. Fins a la recàrrega, els avisos `BALANCE_MISMATCH` d'ABN AMRO (i de SelfBank, MyInvestor i Degiro) poden venir d'aquest defecte i no ser un error de dades. Revolut no n'és afectat: el seu importador no emet mai `TRANSFER` (vegeu l'entrada següent), així que un `BALANCE_MISMATCH` de Revolut no ve d'aquí.
+
+## Les files `TRANSFER` de Revolut es desen com a ingrés o despesa, no com a moviment entre comptes
+
+- **Què**: `RevolutImportService.Classify` converteix les files de tipus `TRANSFER` en `INCOME` (import positiu o «FROM CUENTA FLEXIBLE») o `EXPENSE` (negatiu) i mai en `TRANSFER`/`DEPOSIT`. El saldo quadra (el signe es conserva), però una transferència entre comptes propis comptaria com a ingrés o despesa als resums anuals. El fitxer no distingeix transferències a comptes propis de pagaments a tercers.
+- **On**: `RevolutImportService.Classify` (Core).
+- **Com reproduir-lo**: importar un extracte de Revolut amb una fila `TRANSFER` cap a un compte propi i mirar-la a Transactions.
+- **Com s'hauria de fer**: el PO ha de decidir quines files `TRANSFER` de Revolut són entre comptes propis (p. ex. per descripció) i aplicar-hi la regla de signe de `DECISIONS.md`.
+- **Gravetat**: mitjana (distorsiona despeses/ingressos, no els saldos).
 
 ## Moviments que els importadors no desen fan que el saldo no quadri
 

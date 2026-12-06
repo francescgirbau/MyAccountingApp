@@ -14,7 +14,7 @@ public class AbnAmroImportServiceTests
     private const string Header = "accountNumber,mutationcode,transactiondate,valuedate,startsaldo,endsaldo,amount,description\n";
 
     [Fact]
-    public async Task ParseAllAsync_SepaOverboeking_BecomesTransfer()
+    public async Task ParseAllAsync_SepaOverboekingOutgoing_BecomesTransfer()
     {
         string csv = Header + "889774927,OVERBOEKING,20220103,20220103,0,0,-1000,\"/TRTP/SEPA OVERBOEKING/IBAN/DE22101308001031845161/BIC/BIWBDE33/NAME/Francesc Girbau Llistuel/EREF/NOTPROVIDED\"";
         string path = CreateFixtureFile(csv);
@@ -28,7 +28,7 @@ public class AbnAmroImportServiceTests
     }
 
     [Fact]
-    public async Task ParseAllAsync_SepaOverboekingIncoming_BecomesTransfer()
+    public async Task ParseAllAsync_SepaOverboekingIncoming_BecomesDeposit()
     {
         string csv = Header + "889774927,OVERBOEKING,20220103,20220103,0,0,2500,\"/TRTP/SEPA OVERBOEKING/IBAN/NL22ABNA0123456789/BIC/ABNANL2A/NAME/Savings Account/EREF/OVBK\"";
         string path = CreateFixtureFile(csv);
@@ -37,7 +37,44 @@ public class AbnAmroImportServiceTests
         var (transactions, _, _) = await service.ParseAllAsync(path);
 
         Transaction tx = Assert.Single(transactions);
-        Assert.Equal(TransactionCategory.TRANSFER, tx.Category);
+        Assert.Equal(TransactionCategory.DEPOSIT, tx.Category);
+        Assert.Equal(2500m, tx.Money.Amount);
+    }
+
+    [Theory]
+    [InlineData("Revolut", -2000, TransactionCategory.TRANSFER)]
+    [InlineData("Revolut", 2000, TransactionCategory.DEPOSIT)]
+    [InlineData("DEGIRO", -300, TransactionCategory.TRANSFER)]
+    [InlineData("DEGIRO", 300, TransactionCategory.DEPOSIT)]
+    [InlineData("Interactive Brokers", -750.5, TransactionCategory.TRANSFER)]
+    [InlineData("Interactive Brokers", 750.5, TransactionCategory.DEPOSIT)]
+    [InlineData("J.P.Morgan", 100, TransactionCategory.DEPOSIT)]
+    public async Task ParseAllAsync_TransferKeyword_TheSignOfTheAmountDecidesTheDirection(string name, double amount, TransactionCategory expected)
+    {
+        string csv = Header + $"889774927,OVERBOEKING,20220113,20220113,0,0,{amount.ToString(System.Globalization.CultureInfo.InvariantCulture)},\"/TRTP/SEPA OVERBOEKING/IBAN/NL00ABNA0000000000/BIC/ABNANL2A/NAME/{name}/EREF/X\"";
+        string path = CreateFixtureFile(csv);
+        AbnAmroImportService service = new AbnAmroImportService();
+
+        var (transactions, _, _) = await service.ParseAllAsync(path);
+
+        Transaction tx = Assert.Single(transactions);
+        Assert.Equal(expected, tx.Category);
+        Assert.Equal((decimal)Math.Abs(amount), tx.Money.Amount);
+        Assert.False(tx.NeedsReview);
+    }
+
+    [Theory]
+    [InlineData(-80, TransactionCategory.TRANSFER)]
+    [InlineData(80, TransactionCategory.DEPOSIT)]
+    public async Task ParseAllAsync_OwnNameWithoutSepaWords_TheSignOfTheAmountDecidesTheDirection(int amount, TransactionCategory expected)
+    {
+        string csv = Header + $"889774927,XYZ,20220114,20220114,0,0,{amount},\"FRANCESC GIRBAU LLISTUELLA\"";
+        string path = CreateFixtureFile(csv);
+        AbnAmroImportService service = new AbnAmroImportService();
+
+        var (transactions, _, _) = await service.ParseAllAsync(path);
+
+        Assert.Equal(expected, Assert.Single(transactions).Category);
     }
 
     [Fact]
@@ -125,7 +162,7 @@ public class AbnAmroImportServiceTests
     }
 
     [Fact]
-    public async Task ParseAllAsync_OverboekingWithKnownKeyword_DoesNotNeedReview()
+    public async Task ParseAllAsync_OverboekingWithKnownKeyword_BecomesDepositAndDoesNotNeedReview()
     {
         string csv = Header + "889774927,OVERBOEKING,20220113,20220113,0,0,2000,\"/TRTP/SEPA OVERBOEKING/IBAN/NL00ABNA0000000000/BIC/ABNANL2A/NAME/Revolut/EREF/TOPUP\"";
         string path = CreateFixtureFile(csv);
@@ -134,7 +171,7 @@ public class AbnAmroImportServiceTests
         var (transactions, _, _) = await service.ParseAllAsync(path);
 
         Transaction tx = Assert.Single(transactions);
-        Assert.Equal(TransactionCategory.TRANSFER, tx.Category);
+        Assert.Equal(TransactionCategory.DEPOSIT, tx.Category);
         Assert.False(tx.NeedsReview);
     }
 
