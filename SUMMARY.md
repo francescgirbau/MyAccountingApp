@@ -29,6 +29,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 ## Key Features
 - **Import**: Bank CSV + broker statements + investment fund statements (Cobas, MyInvestor) via folder scan or file upload (`POST /api/import/upload`). Cobas funds are mapped to asset transactions: `Suscripción`/`Traspaso de entrada` → Buy, `Reembolso`/`Traspaso de salida` → Sell, quantity = fractional `Participaciones` (symbol per share class, e.g. `COBAS_INTERNACIONAL_D`). MyInvestor account files become cash transactions (expense/income/transfer); MyInvestor fund order files become asset transactions with ISIN symbols and fractional participations. SelfBank account files become cash transactions; SelfBank fund movement files become asset transactions with normalized fund-name symbols (e.g. `SIGMA_INTERNACIONAL_A`)
 - **Transactions**: List with filters (year, category, search), sorting, pagination; full CRUD (create/edit/delete)
+- **Accounts** (`/accounts`): accounts (bank, funds, broker, crypto, property, liability; ownership %) and source rules that assign imported data to them by file name. The assignment is computed on reading, never stored on rows. The page lists accounts, rules and the sources still without an account, which can be assigned in one click (the pattern can be widened, e.g. `ABN_*.csv`). The Transactions list shows each row's account. Balances and net worth come in later tickets
 - **Asset Transactions**: CRUD with Symbol, Quantity, Type fields
 - **Portfolio**: Positions table with expandable open lots, realized/unrealized P&L, coloring
 - **Annual Summary**: `GET /api/summary` and `GET /api/summary/{year}`
@@ -39,7 +40,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 ## API Endpoints
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/api/transactions` | List all transactions |
+| GET | `/api/transactions` | List all transactions; each carries `accountName` (the account of the first source rule that matches its `source`, or null) |
 | POST | `/api/transactions` | Create transaction |
 | PUT | `/api/transactions/{id}` | Update transaction |
 | DELETE | `/api/transactions/{id}` | Delete transaction |
@@ -62,6 +63,15 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
 | POST | `/api/conversions/sync` | Backfill a date range in one request `{from, to}` |
 | POST | `/api/conversions/process-pending` | Retry dates in the pending queue |
 | GET | `/api/summary` | Annual summaries |
+| GET | `/api/accounts` | List accounts |
+| POST | `/api/accounts` | Create account `{name, kind, currency, institution?, ownershipPercent = 100, openedOn?, closedOn?, notes?}`; `kind` = Cash, Funds, Brokerage, Crypto, Property, Liability. `400` for an invalid field |
+| PUT | `/api/accounts/{id}` | Replace the fields of an account (set `closedOn` to close it). `404` if unknown |
+| DELETE | `/api/accounts/{id}` | Delete an account. `409` with an explanation while rules or data are assigned to it; `404` if unknown |
+| GET | `/api/accounts/rules` | List the source rules, in order of precedence |
+| POST | `/api/accounts/rules` | Create a rule `{pattern, accountId}`: `*` and `?` wildcards over a row's `source`, case ignored; the first rule that matches decides the account. `400` for an empty pattern or an unknown account |
+| PUT | `/api/accounts/rules/{id}` | Replace a rule's pattern and account. `404` if unknown |
+| DELETE | `/api/accounts/rules/{id}` | Delete a rule (its data becomes unassigned; nothing stored on rows changes) |
+| GET | `/api/accounts/unassigned-sources` | Each distinct `source` of transactions, lots and options that no rule covers: `{source, rowCount, firstDate, lastDate}` |
 | POST | `/api/import` | Folder import |
 | POST | `/api/import/upload` | CSV file upload |
 | POST | `/api/data-quality/transfer-matches/recalculate` | Re-run transfer matching (idempotent, read-only since the matching no longer re-categorizes). Response: `{transferCount, matchedPairs, unmatchedTransfers, changedTransactions, calculatedAtUtc}` (`changedTransactions` is always `0`). Returns `401` while the vault is locked |
@@ -73,6 +83,7 @@ Rules of thumb: Domain has no external dependencies; Application depends only on
   - `data/conversions.json` — cached conversion rates
   - `data/api_quota.json` — API quota usage per period (exchangerate.host only)
   - `data/pending_conversions.json` — dates waiting for quota to be available
+  - `data/accounts.json` — accounts and the rules assigning sources to them
 - Atomic writes: write to `.tmp`, then `File.Move` (prevents corruption)
 - Unreadable files are never treated as empty: truncated transactions/portfolio/market quotes are repaired after keeping a `<file>.corrupte-<timestamp>` copy; otherwise the repository is blocked and the API answers 503 naming the file (docs/MIGRATION.md)
 - Deduplication: `GetAll()` removes duplicate IDs on read

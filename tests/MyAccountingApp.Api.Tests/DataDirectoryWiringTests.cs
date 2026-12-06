@@ -36,6 +36,7 @@ public class DataDirectoryWiringTests
             provider.GetRequiredService<ITransactionRepository>().Initialize(Array.Empty<Transaction>());
             provider.GetRequiredService<IPortfolioRepository>().Initialize(Array.Empty<AssetTransaction>());
             provider.GetRequiredService<IOptionTransactionRepository>().Initialize(Array.Empty<OptionTransaction>());
+            provider.GetRequiredService<IAccountRepository>().Initialize(new AccountBook());
             provider.GetRequiredService<ILoanRepository>().Initialize(Array.Empty<Loan>());
             provider.GetRequiredService<ILoanMovementRepository>().Initialize(Array.Empty<LoanMovement>());
             provider.GetRequiredService<IConversionRepository>().Initialize(Array.Empty<Conversion>());
@@ -47,6 +48,7 @@ public class DataDirectoryWiringTests
 
             string[] expected =
             {
+                "accounts.json.enc",
                 "api_quota.json.enc",
                 "conversions.json.enc",
                 "loan-movements.json.enc",

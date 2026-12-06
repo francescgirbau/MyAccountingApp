@@ -21,5 +21,6 @@ public static class ApiEndpoints
         app.MapDataQualityEndpoints();
         app.MapReportsEndpoints();
         app.MapLoansEndpoints();
+        app.MapAccountEndpoints();
     }
 }

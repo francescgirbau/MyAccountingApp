@@ -1,0 +1,41 @@
+{
+  "Accounts": [
+    {
+      "Id": "70000000-0000-0000-0000-000000000001",
+      "Name": "Banc Fictici corrent",
+      "Institution": "Banc Fictici",
+      "Kind": "Cash",
+      "Currency": "EUR",
+      "OwnershipPercent": 100,
+      "OpenedOn": "2018-04-12T00:00:00",
+      "ClosedOn": null,
+      "Notes": "Compte principal"
+    },
+    {
+      "Id": "70000000-0000-0000-0000-000000000002",
+      "Name": "Pis inventat",
+      "Institution": null,
+      "Kind": "Property",
+      "Currency": "EUR",
+      "OwnershipPercent": 50,
+      "OpenedOn": null,
+      "ClosedOn": null,
+      "Notes": null
+    },
+    {
+      "Id": "70000000-0000-0000-0000-000000000003",
+      "Name": "Caixa Antiga",
+      "Institution": "Caixa Antiga",
+      "Kind": "Liability",
+      "Currency": "CHF",
+      "OwnershipPercent": 33.5,
+      "OpenedOn": "2015-01-01T00:00:00",
+      "ClosedOn": "2023-06-30T00:00:00",
+      "Notes": null
+    }
+  ],
+  "Rules": [
+    { "Id": "71000000-0000-0000-0000-000000000001", "Pattern": "FICTICI_*.csv", "AccountId": "70000000-0000-0000-0000-000000000001" },
+    { "Id": "71000000-0000-0000-0000-000000000002", "Pattern": "Account (?).csv", "AccountId": "70000000-0000-0000-0000-000000000003" }
+  ]
+}

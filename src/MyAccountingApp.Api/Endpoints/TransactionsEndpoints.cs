@@ -16,7 +16,7 @@ public static class TransactionsEndpoints
     {
         const string prefix = ApiEndpoints.ApiPrefix;
 
-        app.MapGet($"{prefix}/transactions", (ITransactionRepository repo, ILoanMovementRepository loanRepo, string? categories = null) =>
+        app.MapGet($"{prefix}/transactions", (ITransactionRepository repo, ILoanMovementRepository loanRepo, IAccountService accounts, string? categories = null) =>
         {
             List<Transaction> loanTransactions = loanRepo.GetAll().Select(m => m.Transaction).ToList();
             HashSet<Guid> loanTransactionIds = loanTransactions.Select(t => t.Id).ToHashSet();
@@ -30,10 +30,11 @@ public static class TransactionsEndpoints
                 transactions = TransactionCategoryFilter.FilterByCategories(transactions, parsed, t => t.Category.ToString());
             }
 
+            AccountAssignment assignment = accounts.GetAssignment();
             List<TransactionDto> result = transactions
                 .Select(t => loanTransactionIds.Contains(t.Id)
-                    ? t.ToDto() with { Source = "Loan" }
-                    : t.ToDto())
+                    ? t.ToDto() with { Source = "Loan", AccountName = assignment.Find("Loan")?.Name }
+                    : t.ToDto() with { AccountName = assignment.Find(t.Source)?.Name })
                 .ToList();
             return Results.Ok(result);
         });

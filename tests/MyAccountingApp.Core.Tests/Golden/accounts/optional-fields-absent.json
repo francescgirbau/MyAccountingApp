@@ -1,0 +1,6 @@
+{
+  "Accounts": [
+    { "Id": "72000000-0000-0000-0000-000000000001", "Name": "Compte minim", "Kind": "Crypto", "Currency": "BTC" }
+  ],
+  "Rules": []
+}

@@ -11,4 +11,5 @@ public record TransactionDto(
     string? FxLeg = null,
     decimal? FxBrokerRate = null,
     string? FxExternalKey = null,
-    bool NeedsReview = false);
+    bool NeedsReview = false,
+    string? AccountName = null);

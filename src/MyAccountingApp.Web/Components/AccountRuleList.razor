@@ -1,0 +1,32 @@
+<MudTable Items="@Rules" Hover="true" Breakpoint="Breakpoint.Sm" Elevation="0" Outlined="true" Striped="true">
+    <ToolBarContent>
+        <MudText Typo="Typo.subtitle1">@Rules.Count rules</MudText>
+        <MudSpacer />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">A row belongs to the account of the first rule that matches its source.</MudText>
+    </ToolBarContent>
+    <HeaderContent>
+        <MudTh>Pattern</MudTh>
+        <MudTh>Account</MudTh>
+        <MudTh>Actions</MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Pattern">@context.Pattern</MudTd>
+        <MudTd DataLabel="Account">@AccountName(context.AccountId)</MudTd>
+        <MudTd DataLabel="Actions">
+            <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error" aria-label="Delete rule"
+                           OnClick="@(() => OnDelete.InvokeAsync(context))" />
+        </MudTd>
+    </RowTemplate>
+    <NoRecordsContent>
+        <MudText Typo="Typo.body2" Class="pa-4">No rules yet. Assign a source below to create the first one.</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    [Parameter] public IReadOnlyList<SourceRuleDto> Rules { get; set; } = new List<SourceRuleDto>();
+    [Parameter] public IReadOnlyList<AccountDto> Accounts { get; set; } = new List<AccountDto>();
+    [Parameter] public EventCallback<SourceRuleDto> OnDelete { get; set; }
+
+    private string AccountName(Guid accountId) =>
+        Accounts.FirstOrDefault(a => a.Id == accountId)?.Name ?? "—";
+}

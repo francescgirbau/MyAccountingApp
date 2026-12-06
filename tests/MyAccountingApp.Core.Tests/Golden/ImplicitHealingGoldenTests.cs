@@ -21,7 +21,7 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
     private static readonly string[] RepositoryNames =
     {
         "transactions", "portfolio", "options", "loans", "loan-movements",
-        "conversions", "pending_conversions", "api_quota", "market_quotes",
+        "conversions", "pending_conversions", "api_quota", "market_quotes", "accounts",
     };
 
     public static TheoryData<string> Repositories => new(RepositoryNames);
@@ -431,6 +431,15 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
                     () => Run(() => queue.AddOrUpdate(request)),
                     () => Run(() => queue.Initialize(new[] { request })),
                 };
+            case "accounts":
+                JsonAccountRepository accounts = new(path, vault);
+                Account account = new(Guid.NewGuid(), "Posterior", null, AccountKind.Cash, "EUR");
+                return new Func<object?>[]
+                {
+                    () => accounts.Get(),
+                    () => Run(() => accounts.Modify(book => Store(book, account))),
+                    () => Run(() => accounts.Initialize(new AccountBook())),
+                };
             case "api_quota":
                 JsonApiQuotaRepository quotas = new(path, vaultService: vault);
                 ApiUsageQuota quota = new("fake", new DateOnly(2024, 1, 1), new DateOnly(2024, 1, 31), 0, 100, 10, day);
@@ -451,6 +460,12 @@ public class ImplicitHealingGoldenTests : GoldenTestBase
             default:
                 throw new ArgumentOutOfRangeException(nameof(repository), repository, "Unknown repository.");
         }
+    }
+
+    private static bool Store(AccountBook book, Account account)
+    {
+        book.Accounts.Add(account);
+        return true;
     }
 
     private static object? Run(Action action)
