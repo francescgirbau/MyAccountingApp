@@ -230,7 +230,10 @@ public class Transaction
         this.Date.Date,
         Math.Abs(this.Money.Amount),
         this.Money.Currency,
-        this.Description.Trim().ToUpperInvariant());
+        NormalizeDescription(this.Description));
+
+    private static string NormalizeDescription(string description) =>
+        string.Join(' ', description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
 }
 
 public record TransactionFingerprint(

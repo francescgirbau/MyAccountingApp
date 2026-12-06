@@ -33,4 +33,9 @@ public class ImportResult
     /// Gets what each file with a balance column contributes in balance checkpoints: ABN AMRO, Revolut, Degiro and IBKR files.
     /// </summary>
     public List<BalanceImportDto> Balances { get; init; } = new();
+
+    /// <summary>
+    /// Gets, for each file with cash rows, how many are new and how many were already stored (and are not added).
+    /// </summary>
+    public List<ImportFileCount> Files { get; init; } = new();
 }

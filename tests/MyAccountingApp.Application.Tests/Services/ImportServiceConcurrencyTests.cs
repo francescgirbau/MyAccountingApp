@@ -105,6 +105,25 @@ public sealed class ImportServiceConcurrencyTests : IDisposable
         Assert.Equal(1, result.SkippedAssetTransactions);
     }
 
+    [Fact]
+    public async Task Import_SkipsACashRowStoredWhileTheFileWasBeingParsed()
+    {
+        // Arrange
+        CompositeTransactionRepository repo = new(this.FilePath);
+        this._broker.Transactions.Add(new Transaction(new DateTime(2026, 3, 1), "Imported", new Money(10m, "EUR"), TransactionCategory.INCOME));
+        this._broker.WhileParsing = () => repo.AddOrUpdate(new Transaction(new DateTime(2026, 3, 1), "Imported", new Money(10m, "EUR"), TransactionCategory.INCOME, "statement.csv"));
+
+        // Act
+        ImportResult result = await this.Import(transactions: repo);
+
+        // Assert
+        Assert.Single(repo.GetAll());
+        Assert.Empty(result.Transactions);
+        ImportFileCount file = Assert.Single(result.Files);
+        Assert.Equal(0, file.New);
+        Assert.Equal(1, file.Existing);
+    }
+
     private static AssetTransaction CopyWithNewId(AssetTransaction source)
     {
         Transaction transaction = new(source.Transaction.Date, source.Transaction.Description, source.Transaction.Money, source.Transaction.Category);

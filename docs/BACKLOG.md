@@ -2,20 +2,26 @@
 
 Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
-## Importar efectiu no és idempotent: reimportar duplica transaccions i infla el saldo calculat
+## Importar efectiu no és idempotent — resolta (IMP-1)
 
-- **Què**: `ImportService` només deduplica lots d'actius i potes FX; les transaccions d'efectiu (ABN AMRO, Revolut, bancs…) s'afegeixen cada vegada, i el test `ImportFromFoldersAsync_ReimportingOrdinaryTransaction_StillAppends` ho fixa. Contradiu la Constitució 11 per a l'efectiu. Amb els comptes d'efectiu (PAT-2) la conseqüència és directa: reimportar un fitxer duplica les files i el saldo calculat s'infla (apareixen avisos `BALANCE_MISMATCH`). Per això PAT-2 va afegir «Importar només saldos», que no toca transaccions.
-- **On**: `ImportService.ImportFromFoldersAsync` (Application); `ValidationQuery.AddDuplicateFingerprintRules` ja detecta els duplicats exactes (`DUPLICATE_FINGERPRINT`).
-- **Com reproduir-lo**: importar el mateix CSV de Revolut dues vegades des d'Import: les transaccions es dupliquen.
-- **Com s'hauria de fer**: ticket propi. Casar per **multiconjunt**: per cada empremta (data, import, moneda, descripció) comptar quantes files idèntiques hi ha al fitxer i quantes n'hi ha ja desades amb el mateix `Source`, i afegir només la diferència. Una simple deduplicació per empremta perdria compres idèntiques legítimes del mateix dia (dos cafès al mateix lloc). Cal decidir què passa amb files editades a mà i amb fitxers que es solapen (`Source` diferent).
-- **Gravetat**: alta per al càlcul de saldos si Francesc reimporta fitxers; mitjana en general.
+- **Què era**: `ImportService` només deduplicava lots d'actius i potes FX; les transaccions d'efectiu s'afegien a cada importació, i reimportar un fitxer inflava el saldo calculat.
+- **Com s'ha resolt**: l'import (carpeta i pujada, també la previsualització) casa per **multiconjunt** d'empremtes (dia, import en valor absolut, moneda, descripció normalitzada) dins del mateix compte (o del mateix `Source` si el fitxer no té compte) i afegeix només max(0, N − M) files per empremta. La previsualització diu, per fitxer, quantes files són noves i quantes ja existeixen. Vegeu `DECISIONS.md`.
+- **Límit conegut**: una fila editada a mà (descripció o import canviats) ja no casa amb la del fitxer i tornaria a entrar en reimportar; per això Data Quality té `DUPLICATE_FINGERPRINT`. Tampoc es toquen mai les files ja existents: reimportar no corregeix les dades antigues (vegeu l'entrada de transferències).
+
+## `POST /api/import/raw-csv` no és idempotent
+
+- **Què**: la importació de CSV en cru (`Date,Description,Amount,Type`) afegeix totes les files cada vegada; no passa per `ImportService` i no té `Source`, així que no hi ha compte ni fitxer amb què comparar. Detectat a IMP-1 (que només cobreix carpeta i pujada).
+- **On**: `ImportEndpoints.HandleRawCsvAsync` (Api).
+- **Com reproduir-lo**: pujar dues vegades el mateix CSV a «Raw CSV» des d'Import.
+- **Com s'hauria de fer**: el PO decideix si el raw CSV passa a tenir `Source` (nom del fitxer) i reutilitza `CashImportLedger`, o si es retira.
+- **Gravetat**: baixa (importació manual poc usada).
 
 ## Transferències ja importades amb el sentit equivocat (fins a la recàrrega final)
 
 - **Què**: fins a PAT-2B, els importadors d'ABN AMRO, MyInvestor, SelfBank i Degiro (i el CSV genèric) decidien `TRANSFER`/`DEPOSIT` per les paraules de la descripció i no pel signe de l'import. Una transferència **rebuda** quedava desada com `TRANSFER` (sortida) i `CashMovement` (PAT-2) la resta: el saldo calculat no quadra amb el real (`BALANCE_MISMATCH`) pel doble de l'import. PAT-2B arregla els importadors (regla: `TRANSFER` surt, `DEPOSIT` entra, el signe del fitxer original decideix; vegeu `DECISIONS.md`), però **no toca les dades ja importades** (Constitució 10).
 - **On**: dades existents a `data/*.enc`; el codi ja és correcte (`BankCsvImportService.TransferCategory`).
 - **Com reproduir-lo**: comparar el panell de saldos d'ABN AMRO (o SelfBank, MyInvestor, Degiro) amb el real; la diferència és el doble de l'import de les transferències rebudes.
-- **Com s'hauria de fer**: es corregeix amb la recàrrega final de zero a `data-v2/` amb contrast contra `data/` (REF-1, aparcat; vegeu `DECISIONS.md`). Fins llavors, no reimportar fitxers per «arreglar-ho»: duplicaria files (vegeu l'entrada d'idempotència).
+- **Com s'hauria de fer**: es corregeix amb la recàrrega final de zero a `data-v2/` amb contrast contra `data/` (REF-1, aparcat; vegeu `DECISIONS.md`). Fins llavors, no reimportar fitxers per «arreglar-ho»: les files ja existents casen amb les del fitxer i no es corregeixen (IMP-1), i les que difereixen (descripció editada) entrarien com a duplicades.
 - **Gravetat**: mitjana. Fins a la recàrrega, els avisos `BALANCE_MISMATCH` d'ABN AMRO (i de SelfBank, MyInvestor i Degiro) poden venir d'aquest defecte i no ser un error de dades. Revolut no n'és afectat: el seu importador no emet mai `TRANSFER` (vegeu l'entrada següent), així que un `BALANCE_MISMATCH` de Revolut no ve d'aquí.
 
 ## Les files `TRANSFER` de Revolut es desen com a ingrés o despesa, no com a moviment entre comptes
