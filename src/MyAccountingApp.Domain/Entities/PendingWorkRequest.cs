@@ -97,6 +97,28 @@ public sealed class PendingWorkRequest
     }
 
     /// <summary>
+    /// Returns a request that was left as being processed by an interrupted run to the pending state.
+    /// The attempts already spent are kept: the interrupted run never reported a result.
+    /// </summary>
+    public void ReleaseClaim()
+    {
+        this.Status = PendingStatus.Pending;
+    }
+
+    /// <summary>
+    /// Reactivates a request that gave up after exhausting its attempts: it becomes pending again
+    /// with the attempts reset, as if it had just been requested.
+    /// </summary>
+    public void Reactivate()
+    {
+        this.Status = PendingStatus.Pending;
+        this.Attempts = 0;
+        this.NextRetryAtUtc = null;
+        this.ProcessedAtUtc = null;
+        this.LastError = null;
+    }
+
+    /// <summary>
     /// Marks the request as processed.
     /// </summary>
     /// <param name="processedAtUtc">The UTC timestamp of the processing.</param>

@@ -43,6 +43,17 @@ public class FakePendingWorkQueue : IPendingWorkQueue
     }
 
     /// <inheritdoc/>
+    public Task ReleaseOrphansAsync(string operation, CancellationToken cancellationToken = default)
+    {
+        foreach (PendingWorkRequest request in this._requests.Where(r => r.Operation == operation && r.Status == PendingStatus.Processing))
+        {
+            request.ReleaseClaim();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
     public Task<IReadOnlyList<PendingWorkRequest>> GetPendingAsync(string operation, CancellationToken cancellationToken = default)
     {
         List<PendingWorkRequest> pending = this._requests

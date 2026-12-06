@@ -25,16 +25,28 @@ public class PendingWorkQueue : IPendingWorkQueue
     /// <inheritdoc/>
     public Task EnqueueAsync(string operation, string payloadJson, CancellationToken cancellationToken = default)
     {
-        bool exists = this._repository.GetAll().Any(r =>
-            r.Operation == operation
-            && r.PayloadJson == payloadJson
-            && r.Status != PendingStatus.Processed);
-
-        if (!exists)
+        this._repository.Modify(requests =>
         {
-            PendingWorkRequest request = new(operation, payloadJson, DateTime.UtcNow);
-            this._repository.AddOrUpdate(request);
-        }
+            PendingWorkRequest? existing = requests.FirstOrDefault(r =>
+                r.Operation == operation
+                && r.PayloadJson == payloadJson
+                && r.Status != PendingStatus.Processed);
+
+            if (existing == null)
+            {
+                requests.Add(new PendingWorkRequest(operation, payloadJson, DateTime.UtcNow));
+                return true;
+            }
+
+            if (existing.Status == PendingStatus.Failed && existing.NextRetryAtUtc == null)
+            {
+                // The attempts ran out, and the work is requested again: it gets a fresh start.
+                existing.Reactivate();
+                return true;
+            }
+
+            return false;
+        });
 
         return Task.CompletedTask;
     }
@@ -52,15 +64,28 @@ public class PendingWorkQueue : IPendingWorkQueue
     }
 
     /// <inheritdoc/>
+    public Task ReleaseOrphansAsync(string operation, CancellationToken cancellationToken = default)
+    {
+        this._repository.Modify(requests =>
+        {
+            bool changed = false;
+
+            foreach (PendingWorkRequest request in requests.Where(r => r.Operation == operation && r.Status == PendingStatus.Processing))
+            {
+                request.ReleaseClaim();
+                changed = true;
+            }
+
+            return changed;
+        });
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
     public Task MarkProcessingAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkProcessing();
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkProcessing());
 
         return Task.CompletedTask;
     }
@@ -68,13 +93,7 @@ public class PendingWorkQueue : IPendingWorkQueue
     /// <inheritdoc/>
     public Task MarkProcessedAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkProcessed(DateTime.UtcNow);
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkProcessed(DateTime.UtcNow));
 
         return Task.CompletedTask;
     }
@@ -88,19 +107,24 @@ public class PendingWorkQueue : IPendingWorkQueue
         int maxAttempts,
         CancellationToken cancellationToken = default)
     {
-        PendingWorkRequest? existing = this.GetById(id);
-
-        if (existing != null)
-        {
-            existing.MarkFailed(error, failedAtUtc, retryDelay, maxAttempts);
-            this._repository.AddOrUpdate(existing);
-        }
+        this.Update(id, request => request.MarkFailed(error, failedAtUtc, retryDelay, maxAttempts));
 
         return Task.CompletedTask;
     }
 
-    private PendingWorkRequest? GetById(Guid id)
+    private void Update(Guid id, Action<PendingWorkRequest> change)
     {
-        return this._repository.GetAll().FirstOrDefault(r => r.Id == id);
+        this._repository.Modify(requests =>
+        {
+            PendingWorkRequest? existing = requests.FirstOrDefault(r => r.Id == id);
+
+            if (existing == null)
+            {
+                return false;
+            }
+
+            change(existing);
+            return true;
+        });
     }
 }

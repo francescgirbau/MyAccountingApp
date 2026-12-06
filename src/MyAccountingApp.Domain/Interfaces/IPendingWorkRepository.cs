@@ -24,4 +24,12 @@ public interface IPendingWorkRepository
     /// </summary>
     /// <param name="requests">The requests to store.</param>
     void Initialize(IEnumerable<PendingWorkRequest> requests);
+
+    /// <summary>
+    /// Reads the stored requests, lets the caller change them and writes them back as one atomic
+    /// operation: no other operation on the repository runs in between. Nothing is written when
+    /// the change returns false or throws.
+    /// </summary>
+    /// <param name="change">Changes the list; returns true when it must be written back.</param>
+    void Modify(Func<List<PendingWorkRequest>, bool> change);
 }

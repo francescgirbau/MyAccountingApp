@@ -51,6 +51,7 @@
 | REL-3 | fix(edicio): editar una transacció, un lot o una opció canvia només els camps del formulari (es conserven `Source`, la parella FX i `NeedsReview`, i la categoria de les opcions) | 🟢 Done |
 | REL-4 | fix(persistencia): un fitxer de dades il·legible mai es tracta com a buit (còpia `.corrupte-*` abans de reparar; si no es recupera res, el repositori queda bloquejat i l'API respon 503 amb el nom del fitxer) | 🟢 Done |
 | REL-5 | fix(persistencia): peticions simultànies ja no perden escriptures ni fallen llegint (cada fitxer de dades té un únic punt d’exclusió; canvis en bloc, split, importacions i edicions llegeixen i escriuen en una sola operació; una escriptura fallida no altera la memòria) | 🟢 Done |
+| REL-6 | fix(cua): robustesa de la cua de pendents (un item en `Processing` d'una passada interrompuda torna a `Pending` a la passada següent; encuar i marcar estats són operacions atòmiques sobre el fitxer; tornar a sol·licitar una data `Failed` amb els intents esgotats la reactiva amb els intents a zero) | 🟢 Done |
 
 ## Llegenda
 

@@ -2,15 +2,10 @@
 
 Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
-## Robustesa de la cua de pendents
+## Robustesa de la cua de pendents — resolta (REL-6)
 
-- **Què**: tres problemes de `pending_conversions.json` i del seu processament. Aparcat pel PO: es farà com un sol ticket després d'A5.
-  - `fix/cua-pendents-processing-orfes` (PR #238, tancat): si el vault es bloqueja o l'API s'atura a mitja passada, els items queden en `Processing` per sempre i la data no es pot tornar a encuar. La branca els torna a processar i fa les passades del dispatcher d'una en una.
-  - `fix/cua-pendents-escriptures-atomiques` (PR #239, tancat): el fitxer es reescriu sense exclusió; un encuat simultani a una marca d'estat pot perdre un item, revertir un estat, duplicar-lo o xocar amb el `.tmp`. La branca serialitza l'accés i fa atòmics l'encuat i les marques.
-  - `fix/cua-pendents-failed-esgotats` (sense PR): una data amb els intents esgotats (`Failed`) no es torna a demanar mai, encara que es torni a sol·licitar i el proveïdor ja respongui. La branca només té el test que ho reprodueix, sense arreglament.
-- **On**: `PendingWorkQueue`, `PendingWorkDispatcher` (Application) i `JsonPendingWorkRepository` (Core).
-- **Com reproduir-lo**: els tests de cada branca, amb fakes i directoris temporals.
-- **Gravetat**: mitjana (conversions FX que no s'arriben a obtenir).
+- **Què era**: tres defectes de `pending_conversions.json` i del seu processament: items en `Processing` per sempre si el vault es bloquejava o l'API s'aturava a mitja passada; encuar i marcar estats alhora podia perdre, duplicar o revertir un item; una data amb els intents esgotats (`Failed`) no es tornava a demanar mai. Confirmat amb tests i corregit a REL-6.
+- **Pendent**: quan es fusioni el PR de REL-6, les tres branques aparcades es poden esborrar del remot: `fix/cua-pendents-processing-orfes`, `fix/cua-pendents-escriptures-atomiques` i `fix/cua-pendents-failed-esgotats`.
 
 ## Escriptures concurrents als repositoris JSON — resolta (REL-5)
 
@@ -137,7 +132,7 @@ Bugs i millores detectats fora d'abast; el PO decideix quan es fan.
 
 ## Un `conversions.json` il·legible gasta els intents de la cua de pendents
 
-- **Què**: si el fitxer de conversions no es pot llegir, el processador de la cua demana igualment les taxes al proveïdor (gasta quota), falla en desar-les i marca els items com a fallats fins a esgotar els intents (vegeu "Robustesa de la cua de pendents"). Detectat llegint el codi, sense test.
+- **Què**: si el fitxer de conversions no es pot llegir, el processador de la cua demana igualment les taxes al proveïdor (gasta quota), falla en desar-les i marca els items com a fallats fins a esgotar els intents (vegeu "Robustesa de la cua de pendents", resolta a REL-6). Detectat llegint el codi, sense test.
 - **On**: `CurrencyRatePendingWorkProcessor` i `PendingWorkDispatcher` (Application).
 - **Com reproduir-lo**: processar la cua amb un repositori de conversions que llanci `DataFileUnreadableException`.
 - **Gravetat**: baixa.

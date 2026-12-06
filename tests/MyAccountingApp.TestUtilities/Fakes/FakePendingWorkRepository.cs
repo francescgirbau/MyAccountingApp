@@ -45,4 +45,15 @@ public class FakePendingWorkRepository : IPendingWorkRepository
         this._requests.Clear();
         this._requests.AddRange(requests);
     }
+
+    /// <inheritdoc/>
+    public void Modify(Func<List<PendingWorkRequest>, bool> change)
+    {
+        List<PendingWorkRequest> copy = this._requests.ToList();
+        if (change(copy))
+        {
+            this._requests.Clear();
+            this._requests.AddRange(copy);
+        }
+    }
 }
